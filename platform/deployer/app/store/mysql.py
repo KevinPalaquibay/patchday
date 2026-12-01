@@ -73,7 +73,8 @@ class MySQLStore:
             if row is None:
                 raise KeyError(f"deployment {deployment_id} not found")
             checks = [
-                Check(c.id, c.metric_name, c.promql, c.comparator, float(c.threshold), bool(c.compare_to_baseline), c.failure_limit)
+                Check(c.id, c.metric_name, c.promql, c.comparator, float(c.threshold), bool(c.compare_to_baseline), c.failure_limit,
+                      float(c.min_observed) if getattr(c, "min_observed", None) is not None else None)
                 for c in conn.execute(text("SELECT * FROM analysis_checks WHERE policy_id = :p ORDER BY id"), {"p": row["policy_id"]})
             ]
         return Deployment(

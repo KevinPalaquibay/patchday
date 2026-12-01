@@ -79,6 +79,9 @@ class Check:
     threshold: float
     compare_to_baseline: bool
     failure_limit: int
+    # Ratio checks only: values at or below this always pass (11ms vs 5ms is
+    # "2.2x slower" but harmless; tiny absolute values are mostly noise).
+    min_observed: float | None = None
 
 
 @dataclass

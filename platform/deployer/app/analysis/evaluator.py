@@ -64,6 +64,9 @@ def evaluate(check: Check, observed: float | None, baseline: float | None = None
     if check.compare_to_baseline:
         if not _usable(baseline):
             return CheckResult(check, Outcome.INCONCLUSIVE, observed, None, "no baseline data")
+        if check.min_observed is not None and observed <= check.min_observed:
+            return CheckResult(check, Outcome.PASS, observed, baseline,
+                               f"{check.metric_name}: canary {observed:.4g} is under the {check.min_observed:g} floor (stable {baseline:.4g})")
         if baseline == 0:
             ratio = 1.0 if observed == 0 else math.inf
         else:

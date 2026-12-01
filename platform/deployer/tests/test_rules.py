@@ -25,6 +25,12 @@ def test_evaluate_ratio():
     assert evaluate(RATIO, 0.1, None).outcome == Outcome.INCONCLUSIVE
 
 
+def test_ratio_floor_ignores_tiny_values():
+    floored = Check(3, "p99", "q", "lt", 1.5, True, 2, min_observed=0.1)
+    assert evaluate(floored, 0.011, 0.005).outcome == Outcome.PASS     # 11ms vs 5ms: noise
+    assert evaluate(floored, 0.9, 0.08).outcome == Outcome.FAIL        # 900ms vs 80ms: real
+
+
 def test_consecutive_failures_ignores_inconclusive():
     P, F, I = Outcome.PASS, Outcome.FAIL, Outcome.INCONCLUSIVE
     assert consecutive_failures([P, F, I, F]) == 2

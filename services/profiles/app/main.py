@@ -83,7 +83,9 @@ def add_player(body: NewPlayer):
 def get_player(player_id: int):
     if settings.is_bad("memory-leak"):
         _leaky_cache.append(bytearray(256 * 1024))   # ~256 KB per request, never freed
-    key = f"profile:{player_id}"
+    # Versioned key: stable and canary must NOT share cached responses, or the
+    # canary serves stable's output and its bugs never show up in its metrics.
+    key = f"profile:{settings.app_version}:{player_id}"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -140,4 +142,4 @@ def history(player_id: int, days: int = Query(7, ge=1, le=90)):
 def stop_tracking(player_id: int):
     with engine.begin() as conn:
         conn.execute(text("UPDATE players SET is_active = FALSE WHERE id = :id"), {"id": player_id})
-    cache.delete(f"profile:{player_id}")
+    cache.delete(f"profile:{settings.app_version}:{player_id}")

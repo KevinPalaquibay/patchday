@@ -39,10 +39,14 @@ good=$(last_status profiles); echo "  result: $good"
 echo "━━━ 4/4 bad release (500-on-profile) must be rolled back"
 make demo NAME=500-on-profile ENV=prod || true
 bad=$(last_status profiles); echo "  result: $bad"
+reason=$(bin/pdctl --json ls --service profiles --env prod -n 1 | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["deployments"][0]["rollback_reason"] or "")')
+echo "  reason: $reason"
 
 echo
 echo "━━━ summary"
 [ "$good" = succeeded ] && echo "  ✔ good release succeeded" || echo "  ✘ good release: $good"
 [ "$bad" = rolled_back ] && echo "  ✔ bad release was rolled back" || echo "  ✘ bad release: $bad"
+caught_right=0; case "$reason" in *error_rate*) caught_right=1 ;; esac
+[ $caught_right = 1 ] && echo "  ✔ caught by error_rate (the right check)" || echo "  ✘ caught by the wrong check: $reason"
 echo "  details: bin/pdctl ls   ·   Grafana http://localhost:30030"
-[ "$good" = succeeded ] && [ "$bad" = rolled_back ]
+[ "$good" = succeeded ] && [ "$bad" = rolled_back ] && [ $caught_right = 1 ]

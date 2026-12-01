@@ -70,6 +70,18 @@ Every transition is an `UPDATE ... WHERE id = ? AND row_version = ?`. Illegal tr
 | Claude API down / bad output | Template explanation instead | `explainer/service.py` |
 | A prompt injection in pod logs | Logs are wrapped as untrusted data; output must name the real metric and step or it's discarded | `rollback_v1.md`, `validate()` |
 
+## Lessons from the first end-to-end run
+
+The first full run on kind rolled the `500-on-profile` release back, but for the **wrong reason**: latency at 50%,
+not errors at 10%. Two real bugs:
+1. **Stable and canary shared a cache.** The Redis key was `profile:<id>` for both versions, so the canary mostly served
+   responses that stable had computed, and its bug never reached its own metrics. Fixed with versioned keys
+   (`profile:<version>:<id>`). Any cache, queue or shared state is a way for one version to hide another.
+2. **Ratio checks need an absolute floor.** "2.2x slower" was 11 ms vs 5 ms: noise, but enough to roll back. Ratio checks
+   now pass below `min_observed` (100 ms for p99), like Kayenta-style canary analysis.
+
+`verify-e2e` now also asserts the bad release is caught **by the expected check**, not just caught.
+
 ## Known limitations (and what I'd do at scale)
 
 - **Weights are pod ratios.** With 4 replicas, "10%" is really 25%. At scale, use a mesh or gateway with weighted routing

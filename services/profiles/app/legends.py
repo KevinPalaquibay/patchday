@@ -10,9 +10,10 @@ LEGEND_CLASSES = {
     "Caustic": "Controller", "Wattson": "Controller", "Rampart": "Controller", "Catalyst": "Controller",
 }
 
-# BAD RELEASE `500-on-profile`: a "cleanup" PR rebuilt the table from a
-# spreadsheet that was missing a few of the most-played legends.
-_BAD_TABLE = {k: v for k, v in LEGEND_CLASSES.items() if k not in ("Wraith", "Bloodhound", "Pathfinder", "Octane")}
+# BAD RELEASE `500-on-profile`: a "cleanup" PR rebuilt the table from an old
+# launch-day spreadsheet, so every legend added after launch is missing.
+_LAUNCH_LEGENDS = ("Bangalore", "Bloodhound", "Caustic", "Gibraltar", "Lifeline", "Mirage", "Pathfinder", "Wraith")
+_BAD_TABLE = {k: v for k, v in LEGEND_CLASSES.items() if k in _LAUNCH_LEGENDS}
 
 
 def legend_class(legend: str | None, bad_release: str = "") -> str | None:

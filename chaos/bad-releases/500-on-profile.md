@@ -6,7 +6,7 @@
 | Caught by | `error_rate` |
 | Code | `services/profiles/app/legends.py`: `_BAD_TABLE` |
 
-**The story.** A "cleanup" PR rebuilt the legend-class table from a spreadsheet that was missing Wraith, Bloodhound, Pathfinder and Octane. Any profile whose main is one of those throws `KeyError`, which becomes HTTP 500.
+**The story.** A "cleanup" PR rebuilt the legend-class table from an old launch-day spreadsheet, so every legend added after launch (Octane, Horizon, Catalyst...) is missing. Any profile with stats on a newer legend throws `KeyError`, which becomes HTTP 500.
 
 **Run it**
 
