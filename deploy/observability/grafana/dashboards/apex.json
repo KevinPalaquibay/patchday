@@ -1,0 +1,189 @@
+{
+ "uid": "patchday-apex",
+ "title": "PatchDay \u00b7 Apex Legends (prod data)",
+ "tags": [
+  "patchday"
+ ],
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "15s",
+ "time": {
+  "from": "now-14d",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "timeseries",
+   "title": "RP needed for Apex Predator",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT captured_at AS time, points_needed AS value, platform AS metric\n FROM patchday_app_prod.predator_thresholds WHERE ranked_mode='RP' AND $__timeFilter(captured_at) ORDER BY captured_at",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 2,
+   "type": "table",
+   "title": "This week's RP leaderboard",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT e.position AS '#', p.player_name AS player, p.platform, e.value AS rp, e.delta_value AS gained\n FROM patchday_app_prod.leaderboard_entries e JOIN patchday_app_prod.players p ON p.id=e.player_id\n WHERE e.board_key='rp' AND e.period = (SELECT MAX(period) FROM patchday_app_prod.leaderboard_entries WHERE board_key='rp' AND period LIKE '%-W%')\n ORDER BY e.position LIMIT 20",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 3,
+   "type": "table",
+   "title": "Map rotation",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 12,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT m.game_mode, m.current_map, m.current_ends_at, m.next_map FROM patchday_app_prod.map_rotations m\n JOIN (SELECT game_mode, MAX(captured_at) mx FROM patchday_app_prod.map_rotations GROUP BY game_mode) l ON l.game_mode=m.game_mode AND l.mx=m.captured_at",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 4,
+   "type": "table",
+   "title": "Server status (Data from apexlegendsstatus.com)",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 13,
+    "w": 12,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT service_name, region, status, response_ms FROM patchday_app_prod.server_status_checks\n WHERE captured_at=(SELECT MAX(captured_at) FROM patchday_app_prod.server_status_checks) AND status<>'UP'",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 5,
+   "type": "table",
+   "title": "Ingest runs",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 24,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT started_at, job_name, app_version, status, requests_made, http_429_count, parse_errors, rows_written\n FROM patchday_app_prod.ingest_runs ORDER BY id DESC LIMIT 20",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ }
+}

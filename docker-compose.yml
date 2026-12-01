@@ -1,0 +1,98 @@
+# Fast dev loop WITHOUT Kubernetes: the app services against MySQL/Redis and the
+# mock Apex API, plus the deployer in dry-run mode (logs instead of acting).
+#
+#   make compose-up        # builds + starts everything, runs migrations
+#   open http://localhost:8001/docs   (profiles)   :8002 (leaderboard)   :8003 (matchmaking)   :8080 (deployer)
+#
+# The real thing (canaries, Prometheus, rollbacks) runs on kind: see SETUP.md.
+
+x-app-env: &app-env
+  MYSQL_HOST: mysql
+  MYSQL_USER: root
+  MYSQL_PASSWORD: devpass
+  MYSQL_DATABASE: patchday_app_dev
+  REDIS_URL: redis://redis:6379/0
+  ENVIRONMENT: dev
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: devpass
+    ports: ["3306:3306"]
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-pdevpass"]
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  migrate:
+    image: python:3.12-slim
+    working_dir: /repo
+    volumes: [".:/repo:ro"]
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_ROOT_PASSWORD: devpass
+    command: sh -c "pip install -q -r tools/requirements.txt && python tools/migrate.py all"
+    depends_on:
+      mysql: {condition: service_healthy}
+
+  mock-apex-api:
+    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/mock-apex-api}}
+    ports: ["8000:8000"]
+
+  apex-ingest:
+    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/apex-ingest}}
+    environment:
+      <<: *app-env
+      # mock by default; real data:  APEX_API_BASE_URL=https://api.apexlegendsstatus.com docker compose up -d apex-ingest
+      APEX_API_BASE_URL: ${APEX_API_BASE_URL:-http://mock-apex-api:8000}
+      APEX_API_KEY: ${APEX_API_KEY:-dev-key}
+      PLAYERS_EVERY_S: "20"
+      LEADERBOARD_EVERY_S: "60"
+    ports: ["9100:9100"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      mock-apex-api: {condition: service_started}
+
+  profiles:
+    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/profiles}}
+    environment: *app-env
+    ports: ["8001:8000"]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+
+  leaderboard:
+    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/leaderboard}}
+    environment: *app-env
+    ports: ["8002:8000"]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+
+  matchmaking:
+    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/matchmaking}}
+    environment: *app-env
+    ports: ["8003:8000"]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+
+  deployer:
+    build: {context: ., dockerfile: platform/deployer/Dockerfile}
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: root
+      MYSQL_PASSWORD: devpass
+      MYSQL_DATABASE: patchday_platform
+      TRAFFIC_MODE: dry-run
+      ANALYSIS_MODE: always-pass
+      EVAL_INTERVAL_S: "5"
+      TICK_S: "2"
+      # compose-only dev token. On kind, real tokens come from your .env via `make secrets`.
+      DEPLOYER_API_TOKENS: '{"dev-admin-token": {"actor": "kevin", "role": "admin", "actor_type": "human"}}'
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: ["8080:8080"]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+
+volumes:
+  mysql-data:

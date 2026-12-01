@@ -1,0 +1,20 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.legends import legend_class  # noqa: E402
+
+
+def test_known_and_unknown_legends():
+    assert legend_class("Wraith") == "Skirmisher"
+    assert legend_class("SomeNewLegend") == "Unknown"
+    assert legend_class(None) is None
+
+
+def test_bad_release_raises_for_popular_legends():
+    with pytest.raises(KeyError):
+        legend_class("Wraith", bad_release="500-on-profile")
+    assert legend_class("Lifeline", bad_release="500-on-profile") == "Support"

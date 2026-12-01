@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# Wrapper so you can run ./bin/pdctl from anywhere in the repo (or add bin/ to PATH).
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+[ -f "$ROOT/.env" ] && set -a && . "$ROOT/.env" && set +a
+export PATCHDAY_TOKEN="${PATCHDAY_TOKEN:-$PATCHDAY_ADMIN_TOKEN}"
+PY="$ROOT/.venv/bin/python"; [ -x "$PY" ] || PY=python3
+cd "$ROOT/platform/cli" && exec "$PY" -m pdctl "$@"

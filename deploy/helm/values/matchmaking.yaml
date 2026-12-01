@@ -1,0 +1,8 @@
+name: matchmaking
+kind: web
+image: {repository: patchday/matchmaking}
+env:
+  MYSQL_HOST: mysql.patchday-infra.svc
+  MYSQL_USER: app
+  TICKET_TIMEOUT_S: "90"
+secretEnv: [MYSQL_PASSWORD]

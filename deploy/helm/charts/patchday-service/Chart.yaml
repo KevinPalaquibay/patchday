@@ -1,0 +1,6 @@
+apiVersion: v2
+name: patchday-service
+description: Generic chart for every PatchDay app service (web or worker). One chart, one values file per service.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

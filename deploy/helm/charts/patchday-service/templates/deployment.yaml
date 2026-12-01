@@ -1,0 +1,77 @@
+# The STABLE deployment. The deployer creates <name>-canary next to it during a
+# rollout (same pod template, track=canary, new image) and scales both.
+# Selector includes track=stable so the two Deployments never fight over pods.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+    track: stable
+  annotations:
+    patchday.dev/total-replicas: {{ .Values.replicas | quote }}
+spec:
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      app: {{ .Values.name }}
+      track: stable
+  template:
+    metadata:
+      labels:
+        {{- include "svc.labels" . | nindent 8 }}
+        track: stable
+        version: {{ .Values.version | quote }}
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: SERVICE_NAME, value: {{ .Values.name | quote }}}
+            - {name: APP_VERSION, value: {{ .Values.version | quote }}}
+            - {name: ENVIRONMENT, value: {{ .Values.environment | default "dev" | quote }}}
+            {{- range $k, $v := .Values.env }}
+            - {name: {{ $k }}, value: {{ $v | quote }}}
+            {{- end }}
+            {{- range .Values.secretEnv }}
+            - name: {{ . }}
+              valueFrom: {secretKeyRef: {name: patchday-secrets, key: {{ . }}, optional: true}}
+            {{- end }}
+          ports:
+            {{- if eq .Values.kind "web" }}
+            - {name: http, containerPort: 8000}
+            {{- else }}
+            - {name: metrics, containerPort: {{ .Values.metricsPort }}}
+            {{- end }}
+          {{- if eq .Values.kind "web" }}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          {{- else }}
+          readinessProbe:
+            tcpSocket: {port: metrics}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: metrics}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]

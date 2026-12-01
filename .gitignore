@@ -1,0 +1,18 @@
+# secrets: NEVER commit these
+.env
+players.yaml
+*.pem
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+
+# local artifacts
+migration-report.json
+.DS_Store
+.idea/

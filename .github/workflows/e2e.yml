@@ -1,0 +1,36 @@
+# Full end-to-end run on a throwaway kind cluster on GitHub's machines:
+# bring everything up, ship a good release (must succeed), ship a bad release
+# (must be rolled back). Run it from the Actions tab, or it runs weekly.
+name: e2e
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+        with: {install_only: true}
+
+      - name: Full run (same script as `make verify-e2e` on your laptop)
+        run: |
+          make setup
+          make env
+          git -c user.email=e2e@x -c user.name=e2e commit --allow-empty -qm "e2e" || true
+          make verify-e2e
+
+      - name: Dump state on failure
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl -n patchday-platform logs deploy/deployer --tail=200 || true
+          tail -50 /tmp/patchday-loadgen.log /tmp/patchday-approver.log || true

@@ -1,0 +1,21 @@
+{{- if eq .Values.kind "web" }}
+# Selects app=<name> only (NOT track), so stable and canary pods both receive
+# traffic in proportion to their pod counts. That's the whole canary trick.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+spec:
+  type: {{ if .Values.nodePort }}NodePort{{ else }}ClusterIP{{ end }}
+  selector:
+    app: {{ .Values.name }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      {{- if .Values.nodePort }}
+      nodePort: {{ .Values.nodePort }}
+      {{- end }}
+{{- end }}

@@ -1,0 +1,6 @@
+# Only prod polls the REAL Apex Legends Status API (staging uses the mock).
+# `make deploy-apps` adds this file for apex-ingest in prod when APEX_API_KEY is set in .env.
+env:
+  APEX_API_BASE_URL: https://api.apexlegendsstatus.com
+  REQUESTS_PER_SECOND: "3"         # stay well under the 5 req/s free-key limit
+  PLAYERS_EVERY_S: "60"

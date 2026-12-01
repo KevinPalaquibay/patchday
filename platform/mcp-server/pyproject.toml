@@ -1,0 +1,16 @@
+[project]
+name = "patchday-mcp"
+version = "0.1.0"
+description = "MCP server exposing PatchDay deployments to AI assistants (read + request rollback)"
+requires-python = ">=3.12"
+dependencies = ["mcp>=2.0,<3"]
+
+[project.scripts]
+patchday-mcp = "patchday_mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["patchday_mcp"]

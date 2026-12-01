@@ -1,0 +1,47 @@
+# helm upgrade --install kps prometheus-community/kube-prometheus-stack -n monitoring -f this-file
+fullnameOverride: kps
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30090
+  prometheusSpec:
+    # Pick up PodMonitors from every namespace, not only ones labelled for this Helm release
+    podMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    scrapeInterval: 15s
+    retention: 7d
+    resources:
+      requests: {cpu: 100m, memory: 400Mi}
+
+kube-state-metrics:
+  # Exposes pod labels app/version as kube_pod_labels{label_app, label_version},
+  # so the pod_restarts check can be filtered to the canary's version.
+  metricLabelsAllowlist:
+    - pods=[app,version,track]
+
+alertmanager:
+  enabled: false        # not needed locally; the deployer is the "alert responder"
+
+grafana:
+  adminPassword: ""     # set by `make monitoring` from GRAFANA_ADMIN_PASSWORD
+  service:
+    type: NodePort
+    nodePort: 30030
+  envFromSecret: patchday-grafana
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: monitoring
+  additionalDataSources:
+    - name: PatchDay MySQL
+      uid: patchday-mysql
+      type: mysql
+      url: mysql.patchday-infra.svc:3306
+      user: grafana_ro
+      jsonData:
+        database: patchday_platform
+      secureJsonData:
+        password: $MYSQL_GRAFANA_PASSWORD

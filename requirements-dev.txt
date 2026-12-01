@@ -1,0 +1,13 @@
+# Everything for local dev, tests, tools, loadgen and the MCP server (installed by `make setup`)
+-e libs/patchday-common
+-e platform/explainer
+-e platform/mcp-server
+httpx>=0.27
+redis>=5
+kubernetes>=30
+pymysql>=1.1
+cryptography>=42
+pyyaml>=6
+pytest>=8
+ruff>=0.6
+locust>=2.31

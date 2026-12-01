@@ -1,0 +1,32 @@
+{
+    "RP": {
+        "PC": {
+            "foundRank": 749,
+            "val": 19916,
+            "uid": "1006726351779",
+            "updateTimestamp": 1795925112,
+            "totalMastersAndPreds": 4656
+        },
+        "PS4": {
+            "foundRank": 751,
+            "val": 17474,
+            "uid": "535400252274377395",
+            "updateTimestamp": 1795925118,
+            "totalMastersAndPreds": 2509
+        },
+        "X1": {
+            "foundRank": 749,
+            "val": 16384,
+            "uid": "2535436726220077",
+            "updateTimestamp": 1795925125,
+            "totalMastersAndPreds": 1159
+        },
+        "SWITCH": {
+            "foundRank": -1,
+            "val": 16000,
+            "uid": "-1",
+            "updateTimestamp": 1795925125,
+            "totalMastersAndPreds": 3470
+        }
+    }
+}

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Each package has its own `app` package, so run pytest once per package directory.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PY="${PY:-$ROOT/.venv/bin/python}"
+[ -x "$PY" ] || PY=python3
+
+PACKAGES=(
+  services/mock-apex-api
+  services/apex-ingest
+  services/profiles
+  services/leaderboard
+  services/matchmaking
+  platform/deployer
+  platform/explainer
+  platform/migration-checker
+  platform/mcp-server
+)
+failed=()
+for pkg in "${PACKAGES[@]}"; do
+  [ -d "$ROOT/$pkg/tests" ] || continue
+  echo "── $pkg"
+  (cd "$ROOT/$pkg" && "$PY" -m pytest -q -p no:cacheprovider tests "$@")
+  code=$?
+  # 5 = "no tests collected" (e.g. -k integration in a package without integration tests)
+  if [ $code -ne 0 ] && [ $code -ne 5 ]; then failed+=("$pkg"); fi
+done
+echo
+if [ ${#failed[@]} -eq 0 ]; then echo "✔ all tests passed"; else echo "✘ failed: ${failed[*]}"; exit 1; fi

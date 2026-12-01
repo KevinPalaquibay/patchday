@@ -1,0 +1,15 @@
+# Defaults. Override per service in deploy/helm/values/<service>.yaml and per env in env-<env>.yaml.
+name: ""                      # service name: profiles, leaderboard, matchmaking, apex-ingest
+kind: web                     # web (HTTP on :8000) | worker (metrics only)
+replicas: 2
+image:
+  repository: patchday/example
+  tag: dev                    # the deployer changes the running image after the first install
+version: dev                  # must equal the image tag; becomes the `version` label everywhere
+metricsPort: 8000             # web: same port; worker: 9100
+nodePort: null                # set to expose on localhost via kind (prod only)
+env: {}                       # extra env vars
+secretEnv: []                 # keys to pull from Secret patchday-secrets
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {memory: 256Mi}

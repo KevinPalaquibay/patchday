@@ -1,0 +1,11 @@
+name: profiles
+kind: web
+image: {repository: patchday/profiles}
+env:
+  MYSQL_HOST: mysql.patchday-infra.svc
+  MYSQL_USER: app
+  REDIS_URL: redis://redis.patchday-infra.svc:6379/0
+secretEnv: [MYSQL_PASSWORD]
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {memory: 192Mi}          # low on purpose: the memory-leak bad release gets OOMKilled fast

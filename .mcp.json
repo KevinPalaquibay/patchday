@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "patchday": {
+      "command": ".venv/bin/python",
+      "args": ["-m", "patchday_mcp.server"],
+      "env": {
+        "PATCHDAY_URL": "http://localhost:30080",
+        "PATCHDAY_TOKEN": "${PATCHDAY_AGENT_TOKEN}"
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+environment: prod
+replicas: 4                        # 4 pods: drop-in(10%) -> 1 canary pod (~25%), mid-game(50%) -> 2 pods
+env:
+  MYSQL_DATABASE: patchday_app_prod

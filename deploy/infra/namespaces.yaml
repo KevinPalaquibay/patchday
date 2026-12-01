@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: patchday-infra}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: patchday-platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: patchday-staging, labels: {patchday.dev/environment: staging}}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: patchday-prod, labels: {patchday.dev/environment: prod}}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: monitoring}

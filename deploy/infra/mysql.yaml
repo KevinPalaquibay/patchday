@@ -1,0 +1,52 @@
+# Single MySQL 8.4 for the local cluster (official image; no third-party charts).
+# Databases: patchday_platform, patchday_app_staging, patchday_app_prod (created by tools/migrate.py).
+# Password comes from Secret patchday-secrets (created by `make secrets` from your .env).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  namespace: patchday-infra
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector: {matchLabels: {app: mysql}}
+  template:
+    metadata: {labels: {app: mysql}}
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          args: ["--max-connections=400"]
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: patchday-secrets, key: MYSQL_ROOT_PASSWORD}}
+          ports: [{containerPort: 3306, name: mysql}]
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          readinessProbe:
+            exec: {command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -p\"$MYSQL_ROOT_PASSWORD\""]}
+            periodSeconds: 5
+          volumeMounts: [{name: data, mountPath: /var/lib/mysql}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: {requests: {storage: 5Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mysql, namespace: patchday-infra}
+spec:
+  selector: {app: mysql}
+  ports: [{port: 3306, targetPort: 3306}]
+---
+# Exposed on localhost:30306 for migrations from your laptop / the CI runner.
+# Fine for a local kind cluster; never do this on a real cluster.
+apiVersion: v1
+kind: Service
+metadata: {name: mysql-nodeport, namespace: patchday-infra}
+spec:
+  type: NodePort
+  selector: {app: mysql}
+  ports: [{port: 3306, targetPort: 3306, nodePort: 30306}]

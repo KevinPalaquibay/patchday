@@ -1,0 +1,79 @@
+# Continuous delivery: on every push to main, ship changed services through the
+# deployer — staging first, then prod (where mid-game waits for your approval).
+#
+# Runs on a SELF-HOSTED runner on your laptop, because that's where the kind
+# cluster lives. See SETUP.md step 6. Security: this workflow never runs for
+# pull requests from forks (only push to main / manual dispatch).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/**", "libs/**", "db/app/**"]
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Service to ship
+        type: choice
+        options: [profiles, leaderboard, matchmaking, apex-ingest]
+      environment:
+        description: Target
+        type: choice
+        options: [staging, prod]
+        default: prod
+      bad_release:
+        description: "Optional: ship a staged bad release (demo)"
+        type: choice
+        options: ["", 500-on-profile, memory-leak, slow-leaderboard, matchmaking-timeout, no-backoff, upstream-schema]
+        default: ""
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, patchday]
+    timeout-minutes: 90
+    env:
+      PATCHDAY_URL: http://localhost:30080
+      PATCHDAY_CI_TOKEN: ${{ secrets.PATCHDAY_CI_TOKEN }}
+      MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+
+      - name: Python deps
+        run: |
+          [ -x .venv/bin/python ] || python3 -m venv .venv
+          .venv/bin/python -m pip install -q -r requirements-dev.txt
+
+      - name: Which services changed?
+        id: plan
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "services=${{ inputs.service }}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only HEAD~1 HEAD)
+          services=""
+          for svc in profiles leaderboard matchmaking apex-ingest; do
+            if echo "$changed" | grep -qE "^(services/$svc/|libs/)"; then services="$services $svc"; fi
+          done
+          # A schema change ships with every service that reads the app DB
+          if echo "$changed" | grep -q "^db/app/"; then services="profiles leaderboard matchmaking apex-ingest"; fi
+          echo "services=$(echo $services | xargs -n1 | sort -u | xargs)" >> "$GITHUB_OUTPUT"
+
+      - name: Ship to staging
+        if: steps.plan.outputs.services != '' && (github.event_name == 'push' || inputs.environment == 'staging')
+        run: |
+          for svc in ${{ steps.plan.outputs.services }}; do
+            scripts/ship.sh "$svc" staging "${{ inputs.bad_release }}"
+          done
+
+      - name: Ship to prod (pauses at mid-game for your approval:  bin/pdctl approvals)
+        if: steps.plan.outputs.services != '' && (github.event_name == 'push' || inputs.environment == 'prod')
+        run: |
+          for svc in ${{ steps.plan.outputs.services }}; do
+            scripts/ship.sh "$svc" prod "${{ inputs.bad_release }}"
+          done

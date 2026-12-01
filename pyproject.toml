@@ -1,0 +1,12 @@
+# Repo-wide tool config (each service/package has its own requirements).
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E9", "F", "B"]
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+markers = ["integration: needs a real MySQL (set PATCHDAY_IT_MYSQL=1)"]

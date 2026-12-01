@@ -1,0 +1,17 @@
+replicas: 2                        # two controllers: kill one mid-rollout and watch the other adopt it
+image:
+  repository: patchday/deployer
+  tag: dev
+nodePort: 30080
+managedNamespaces: [patchday-staging, patchday-prod]
+env:
+  MYSQL_HOST: mysql.patchday-infra.svc
+  MYSQL_USER: deployer
+  MYSQL_DATABASE: patchday_platform
+  TRAFFIC_MODE: kubernetes
+  ANALYSIS_MODE: prometheus
+  PROMETHEUS_URL: http://kps-prometheus.monitoring:9090
+  MIN_TOTAL_REPLICAS: "2"
+  EVAL_INTERVAL_S: "30"
+  PUBLIC_URL: http://localhost:30080
+secretEnv: [MYSQL_PASSWORD, DEPLOYER_API_TOKENS, GITHUB_TOKEN, GITHUB_REPO, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, EXPLAINER_PERSONA]

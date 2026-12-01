@@ -1,0 +1,5 @@
+environment: staging
+replicas: 2
+env:
+  MYSQL_DATABASE: patchday_app_staging
+  # staging always reads the MOCK Apex API, so it never spends your real API quota

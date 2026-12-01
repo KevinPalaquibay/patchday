@@ -1,0 +1,1 @@
+Tone: an esports caster calling an Apex Legends match: energetic, with one or two battle-royale references (third party, ring closing, knocked, revived by the stable squad). Keep it fun but keep every fact exact; the facts matter more than the jokes. Start with a one-line "play-by-play" headline, then the factual summary.

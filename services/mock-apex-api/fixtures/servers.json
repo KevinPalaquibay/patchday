@@ -1,0 +1,232 @@
+{
+    "Origin_login": {
+        "EU-West": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 30,
+            "QueryTimestamp": 1795926001
+        },
+        "EU-East": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "US-West": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "US-Central": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 1,
+            "QueryTimestamp": 1795926001
+        },
+        "US-East": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 2,
+            "QueryTimestamp": 1795926001
+        },
+        "SouthAmerica": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "Asia": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        }
+    },
+    "EA_novafusion": {
+        "EU-West": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 63,
+            "QueryTimestamp": 1795926001
+        },
+        "EU-East": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 2,
+            "QueryTimestamp": 1795926001
+        },
+        "US-West": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 2,
+            "QueryTimestamp": 1795926001
+        },
+        "US-Central": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "US-East": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 2,
+            "QueryTimestamp": 1795926001
+        },
+        "SouthAmerica": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "Asia": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        }
+    },
+    "EA_accounts": {
+        "EU-West": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 31,
+            "QueryTimestamp": 1795926002
+        },
+        "EU-East": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 1,
+            "QueryTimestamp": 1795926001
+        },
+        "US-West": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "US-Central": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "US-East": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 2,
+            "QueryTimestamp": 1795926001
+        },
+        "SouthAmerica": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "Asia": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        }
+    },
+    "ApexOauth_Crossplay": {
+        "EU-West": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 76,
+            "QueryTimestamp": 1795926002
+        },
+        "EU-East": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "US-West": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "US-Central": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 2,
+            "QueryTimestamp": 1795926001
+        },
+        "US-East": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 2,
+            "QueryTimestamp": 1795926001
+        },
+        "SouthAmerica": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        },
+        "Asia": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 0,
+            "QueryTimestamp": 1795926001
+        }
+    },
+    "selfCoreTest": {
+        "Status-website": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 51,
+            "QueryTimestamp": 1795926002
+        },
+        "Stats-API": {
+            "Status": "SLOW",
+            "HTTPCode": 200,
+            "ResponseTime": 298,
+            "QueryTimestamp": 1795926003
+        },
+        "Overflow-#1": {
+            "Status": "DOWN",
+            "HTTPCode": 503,
+            "ResponseTime": -1,
+            "QueryTimestamp": 1795926003
+        },
+        "Overflow-#2": {
+            "Status": "UP",
+            "HTTPCode": 200,
+            "ResponseTime": 1,
+            "QueryTimestamp": 1795926003
+        },
+        "Origin-API": {
+            "Status": "SLOW",
+            "HTTPCode": 200,
+            "ResponseTime": 321,
+            "QueryTimestamp": 1795926003
+        },
+        "Playstation-API": {
+            "Status": "DOWN",
+            "HTTPCode": 404,
+            "ResponseTime": -1,
+            "QueryTimestamp": 1795926007
+        },
+        "Xbox-API": {
+            "Status": "SLOW",
+            "HTTPCode": 200,
+            "ResponseTime": 300,
+            "QueryTimestamp": 1795926007
+        }
+    },
+    "otherPlatforms": {
+        "Playstation-Network": {
+            "Status": "UP",
+            "QueryTimestamp": 1795926007
+        },
+        "Xbox-Live": {
+            "Status": "UP",
+            "QueryTimestamp": 1795926010
+        }
+    }
+}

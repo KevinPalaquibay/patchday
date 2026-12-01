@@ -1,0 +1,92 @@
+# Runs on GitHub's machines for every PR and push: lint, unit tests, real-MySQL
+# integration tests, migration safety check, and image builds.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env: {MYSQL_ROOT_PASSWORD: ci-root}
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-root" --health-interval=5s --health-retries=30
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_ROOT_PASSWORD: ci-root
+      PATCHDAY_IT_MYSQL: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - name: Install
+        run: |
+          python -m pip install -r requirements-dev.txt
+      - name: Lint
+        run: python -m ruff check .
+      - name: Apply migrations to a fresh MySQL (also proves they're valid SQL)
+        run: python tools/migrate.py all
+      - name: Re-run migrations (must be a no-op)
+        run: python tools/migrate.py all
+      - name: Unit + integration tests
+        run: PY=python scripts/test.sh
+
+  migration-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Check new migrations are backward compatible
+        working-directory: platform/migration-checker
+        run: python -m checker --base origin/${{ github.base_ref }} --out ../../migration-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: migration-report, path: migration-report.json, if-no-files-found: ignore}
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [profiles, leaderboard, matchmaking, apex-ingest, mock-apex-api]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ${{ matrix.service }}
+        run: |
+          docker build -f docker/Dockerfile.service \
+            --build-arg SERVICE_DIR=services/${{ matrix.service }} \
+            --build-arg APP_VERSION=${GITHUB_SHA::7} \
+            -t patchday/${{ matrix.service }}:${GITHUB_SHA::7} .
+
+  build-deployer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f platform/deployer/Dockerfile --build-arg APP_VERSION=${GITHUB_SHA::7} -t patchday/deployer:${GITHUB_SHA::7} .
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint and render every chart/values combination
+        run: |
+          helm lint deploy/helm/charts/deployer
+          for env in staging prod; do
+            for svc in profiles leaderboard matchmaking apex-ingest; do
+              helm lint deploy/helm/charts/patchday-service -f deploy/helm/values/$svc.yaml -f deploy/helm/values/env-$env.yaml
+              helm template $svc deploy/helm/charts/patchday-service -f deploy/helm/values/$svc.yaml -f deploy/helm/values/env-$env.yaml > /dev/null
+            done
+          done
+          helm template deployer deploy/helm/charts/deployer -n patchday-platform > /dev/null

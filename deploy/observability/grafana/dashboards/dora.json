@@ -1,0 +1,257 @@
+{
+ "uid": "patchday-dora",
+ "title": "PatchDay \u00b7 Delivery (DORA)",
+ "tags": [
+  "patchday"
+ ],
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "15s",
+ "time": {
+  "from": "now-30d",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "Change failure rate (30d)",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT ROUND(SUM(status IN ('rolled_back','failed'))/COUNT(*),3) AS value FROM deployments\n WHERE finished_at > UTC_TIMESTAMP() - INTERVAL 30 DAY AND status IN ('succeeded','rolled_back','failed')",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Deploys (30d)",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT COUNT(*) AS value FROM deployments WHERE created_at > UTC_TIMESTAMP() - INTERVAL 30 DAY",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Avg time to recover (min)",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT ROUND(AVG(avg_time_to_recover_min),1) AS value FROM v_dora_daily WHERE day > CURDATE() - INTERVAL 30 DAY",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Avg lead time (min)",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT ROUND(AVG(avg_lead_time_min),1) AS value FROM v_dora_daily WHERE day > CURDATE() - INTERVAL 30 DAY",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "Deployments per day",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT TIMESTAMP(day) AS time, deployments_succeeded AS succeeded, deployments_failed AS failed\n FROM v_dora_daily WHERE environment_id = (SELECT id FROM environments WHERE name='prod') ORDER BY day",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 6,
+   "type": "table",
+   "title": "Recent deployments",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT d.id, s.name AS service, e.name AS env, r.version, d.status, d.current_weight AS weight,\n d.triggered_by, d.created_at, d.finished_at, LEFT(d.rollback_reason, 120) AS rollback_reason\n FROM deployments d JOIN releases r ON r.id=d.release_id JOIN services s ON s.id=r.service_id JOIN environments e ON e.id=d.environment_id\n ORDER BY d.id DESC LIMIT 25",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 7,
+   "type": "table",
+   "title": "Audit log",
+   "datasource": {
+    "type": "mysql",
+    "uid": "patchday-mysql"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "mysql",
+      "uid": "patchday-mysql"
+     },
+     "rawSql": "SELECT occurred_at, actor, actor_type, action, deployment_id, JSON_UNQUOTE(JSON_EXTRACT(payload,'$.reason')) AS reason\n FROM audit_events ORDER BY id DESC LIMIT 40",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ }
+}

@@ -1,0 +1,19 @@
+# PodMonitor (not ServiceMonitor) so canary pods are scraped too, wherever they come from.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.name }}
+  podMetricsEndpoints:
+    - port: {{ if eq .Values.kind "web" }}http{{ else }}metrics{{ end }}
+      path: /metrics
+      interval: 15s
+      honorLabels: true          # keep the app's own `service` and `version` labels
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_track]
+          targetLabel: track

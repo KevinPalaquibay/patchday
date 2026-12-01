@@ -1,0 +1,7 @@
+name: leaderboard
+kind: web
+image: {repository: patchday/leaderboard}
+env:
+  MYSQL_HOST: mysql.patchday-infra.svc
+  MYSQL_USER: app
+secretEnv: [MYSQL_PASSWORD]

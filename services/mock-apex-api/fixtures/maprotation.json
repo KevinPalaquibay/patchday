@@ -1,0 +1,116 @@
+{
+    "battle_royale": {
+        "current": {
+            "start": 1795921200,
+            "end": 1795926600,
+            "readableDate_start": "2026-11-29 03:00:00",
+            "readableDate_end": "2026-11-29 04:30:00",
+            "map": "Storm Point",
+            "code": "storm_point_rotation",
+            "DurationInSecs": 5400,
+            "DurationInMinutes": 90,
+            "asset": "https:\/\/apexlegendsstatus.com\/assets\/maps\/Storm_Point.png",
+            "remainingSecs": 483,
+            "remainingMins": 8,
+            "remainingTimer": "00:08:03"
+        },
+        "next": {
+            "start": 1795926600,
+            "end": 1795932000,
+            "readableDate_start": "2026-11-29 04:30:00",
+            "readableDate_end": "2026-11-29 06:00:00",
+            "map": "E-District",
+            "code": "edistrict_rotation",
+            "DurationInSecs": 5400,
+            "DurationInMinutes": 90,
+            "asset": "https:\/\/apexlegendsstatus.com\/assets\/maps\/E-District.png"
+        }
+    },
+    "ranked": {
+        "current": {
+            "start": 1795921200,
+            "end": 1795937400,
+            "readableDate_start": "2026-11-29 03:00:00",
+            "readableDate_end": "2026-11-29 07:30:00",
+            "map": "Storm Point",
+            "code": "storm_point_rotation",
+            "DurationInSecs": 16200,
+            "DurationInMinutes": 270,
+            "asset": "https:\/\/apexlegendsstatus.com\/assets\/maps\/Storm_Point.png",
+            "remainingSecs": 11283,
+            "remainingMins": 188,
+            "remainingTimer": "03:08:03"
+        },
+        "next": {
+            "start": 1795937400,
+            "end": 1795953600,
+            "readableDate_start": "2026-11-29 07:30:00",
+            "readableDate_end": "2026-11-29 12:00:00",
+            "map": "E-District",
+            "code": "edistrict_rotation",
+            "DurationInSecs": 16200,
+            "DurationInMinutes": 270,
+            "asset": "https:\/\/apexlegendsstatus.com\/assets\/maps\/E-District.png"
+        }
+    },
+    "ltm": {
+        "current": {
+            "start": 1795925700,
+            "end": 1795926600,
+            "readableDate_start": "2026-11-29 04:15:00",
+            "readableDate_end": "2026-11-29 04:30:00",
+            "map": "Skulltown",
+            "code": "freedm_gungame_skulltown",
+            "DurationInSecs": 900,
+            "DurationInMinutes": 15,
+            "isActive": true,
+            "eventName": "Gun Run",
+            "asset": "https:\/\/apexlegendsstatus.com\/assets\/maps\/Arena_Skulltown.png",
+            "remainingSecs": 483,
+            "remainingMins": 8,
+            "remainingTimer": "00:08:03"
+        },
+        "next": {
+            "start": 1795926600,
+            "end": 1795927500,
+            "readableDate_start": "2026-11-29 04:30:00",
+            "readableDate_end": "2026-11-29 04:45:00",
+            "map": "Fragment",
+            "code": "freedm_tdm_fragment",
+            "DurationInSecs": 900,
+            "DurationInMinutes": 15,
+            "isActive": true,
+            "eventName": "TDM",
+            "asset": "https:\/\/apexlegendsstatus.com\/assets\/maps\/Worlds_Edge.png"
+        }
+    },
+    "wildcard": {
+        "current": {
+            "start": 1794333600,
+            "end": 1796148000,
+            "readableDate_start": "2026-11-10 18:00:00",
+            "readableDate_end": "2026-12-01 18:00:00",
+            "map": "Storm Point",
+            "code": "storm_point_rotation",
+            "DurationInSecs": 1814400,
+            "DurationInMinutes": 30240,
+            "eventName": "Godzilla Attacks",
+            "asset": "https:\/\/apexlegendsstatus.com\/assets\/maps\/Storm_Point.png",
+            "remainingSecs": 221883,
+            "remainingMins": 3698,
+            "remainingTimer": "61:38:03"
+        },
+        "next": {
+            "start": 1796148000,
+            "end": 1796153400,
+            "readableDate_start": "2026-12-01 18:00:00",
+            "readableDate_end": "2026-12-01 19:30:00",
+            "map": "Olympus",
+            "code": "olympus_rotation",
+            "DurationInSecs": 5400,
+            "DurationInMinutes": 90,
+            "eventName": "Wildcard",
+            "asset": "https:\/\/apexlegendsstatus.com\/assets\/maps\/Olympus.png"
+        }
+    }
+}

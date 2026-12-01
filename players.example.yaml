@@ -1,0 +1,13 @@
+# Copy to players.yaml (git-ignored) and put in real Apex player names.
+# platform: PC, PS4 (any PlayStation), X1 (any Xbox), SWITCH
+# name: the EA/Origin name on PC, PSN ID on PlayStation, gamertag on Xbox
+players:
+  - name: StabbedZombie         # <- you
+    platform: PS4
+  # - name: FriendOne           # <- a friend
+  #   platform: PS4
+  # - name: FriendTwo
+  #   platform: X1
+  # - name: SomeProPlayer       # <- a pro you want on the leaderboard
+  #   platform: PC
+  #   is_pro: true
