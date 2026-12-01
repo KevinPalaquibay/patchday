@@ -19,13 +19,21 @@ from pathlib import Path
 
 from .rules import check_sql
 
-MIGRATION_DIRS = ("db/platform/migrations", "apps/*/db/migrations")
+# ":(top,glob)" makes git match from the repo root no matter which folder the checker runs in.
+# Plain relative pathspecs silently matched NOTHING when run from platform/migration-checker
+# (ship.sh and CI both do), so every migration was reported as "no migration changes".
+MIGRATION_PATHSPECS = (":(top,glob)db/platform/migrations/*.sql", ":(top,glob)apps/*/db/migrations/*.sql")
+
+
+def repo_root() -> Path:
+    out = subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True).stdout
+    return Path(out.strip())
 
 
 def changed_files(base: str) -> tuple[list[str], list[str]]:
     out = subprocess.run(
-        ["git", "diff", "--name-status", f"{base}...HEAD", "--", *MIGRATION_DIRS],
-        check=True, capture_output=True, text=True,
+        ["git", "diff", "--name-status", f"{base}...HEAD", "--", *MIGRATION_PATHSPECS],
+        check=True, capture_output=True, text=True, cwd=repo_root(),
     ).stdout
     added, modified = [], []
     for line in out.splitlines():
@@ -54,8 +62,10 @@ def main(argv: list[str] | None = None) -> int:
         report.append({"file": path, "backward_compatible": False, "violations": [
             {"rule": "edited_applied_migration", "line": 0, "statement": "",
              "detail": "migrations are immutable once merged; add a new V<n>__ file instead"}]})
+    root = repo_root() if args.base else Path.cwd()
     for path in added:
-        violations = check_sql(Path(path).read_text(encoding="utf-8"))
+        file = Path(path) if Path(path).is_absolute() or not args.base or path in args.files else root / path
+        violations = check_sql(file.read_text(encoding="utf-8"))
         report.append({"file": path, "backward_compatible": not violations, "violations": [v.as_dict() for v in violations]})
 
     for item in report:
