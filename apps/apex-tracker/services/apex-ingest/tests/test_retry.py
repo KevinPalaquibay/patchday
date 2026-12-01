@@ -38,6 +38,8 @@ def test_other_errors_are_not_retried():
         calls.append(1)
         raise operational(1146)   # table doesn't exist: retrying won't help
 
-    with pytest.raises(Exception):
+    from sqlalchemy.exc import OperationalError
+
+    with pytest.raises(OperationalError):
         repository.retry_on_deadlock(broken, sleep=lambda s: None)
     assert len(calls) == 1
