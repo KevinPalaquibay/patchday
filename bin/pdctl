@@ -3,5 +3,6 @@
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -f "$ROOT/.env" ] && set -a && . "$ROOT/.env" && set +a
 export PATCHDAY_TOKEN="${PATCHDAY_TOKEN:-$PATCHDAY_ADMIN_TOKEN}"
+export PDCTL_CWD="$PWD"
 PY="$ROOT/.venv/bin/python"; [ -x "$PY" ] || PY=python3
 cd "$ROOT/platform/cli" && exec "$PY" -m pdctl "$@"

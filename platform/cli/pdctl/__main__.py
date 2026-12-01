@@ -187,7 +187,10 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     import yaml  # installed in .venv (requirements-dev.txt)
 
+                    # bin/pdctl cd's into platform/cli; resolve paths from where the user ran it
+                    base = Path(os.environ.get("PDCTL_CWD", "."))
                     for path in args.files:
+                        path = path if path.is_absolute() else base / path
                         spec = yaml.safe_load(path.read_text(encoding="utf-8"))
                         if not spec.get("rollout", True):
                             print(f"skip       {spec.get('name')} (rollout: false)")
