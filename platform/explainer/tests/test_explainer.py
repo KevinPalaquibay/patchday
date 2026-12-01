@@ -64,16 +64,6 @@ def test_cut_off_response_falls_back():
     assert out.used_fallback and out.model == "template"
 
 
-def test_cut_off_response_falls_back():
-    class CutOff(FakeResp):
-        def json(self):
-            return {"content": [{"type": "text", "text": "Rolled back at drop-in: error_rate hit 8% and the `p99"}],
-                    "stop_reason": "max_tokens", "usage": {"input_tokens": 900, "output_tokens": 2000}}
-
-    out = explain(EV, api_key="k", model="m", http_post=lambda *a, **k: CutOff(""))
-    assert out.used_fallback and out.model == "template"
-
-
 def test_template_uses_real_share_pod_events_and_approvals():
     from explainer.service import Evidence, fallback
 

@@ -25,5 +25,7 @@ for pkg in "${PACKAGES[@]}"; do
   # 5 = "no tests collected" (e.g. -k integration in a package without integration tests)
   if [ $code -ne 0 ] && [ $code -ne 5 ]; then failed+=("$pkg"); fi
 done
+echo "── lint (ruff, same as CI)"
+(cd "$ROOT" && "$PY" -m ruff check .) || failed+=("lint")
 echo
 if [ ${#failed[@]} -eq 0 ]; then echo "✔ all tests passed"; else echo "✘ failed: ${failed[*]}"; exit 1; fi

@@ -1,7 +1,5 @@
 """Regression: the checker must find new migrations when run from its own folder (as ship.sh and CI do)."""
-import os
 import subprocess
-from pathlib import Path
 
 from checker.__main__ import main
 
