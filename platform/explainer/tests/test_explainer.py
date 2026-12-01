@@ -52,3 +52,23 @@ def test_prompt_and_facts():
     block = facts_block(EV)
     assert "<facts>" in block and "<canary_logs>" in block
     assert validate("error_rate failed at drop-in with 8% errors on the canary pods.", EV)
+
+
+def test_cut_off_response_falls_back():
+    class CutOff(FakeResp):
+        def json(self):
+            return {"content": [{"type": "text", "text": "Rolled back at drop-in: error_rate hit 8% and the `p99"}],
+                    "stop_reason": "max_tokens", "usage": {"input_tokens": 900, "output_tokens": 2000}}
+
+    out = explain(EV, api_key="k", model="m", http_post=lambda *a, **k: CutOff(""))
+    assert out.used_fallback and out.model == "template"
+
+
+def test_cut_off_response_falls_back():
+    class CutOff(FakeResp):
+        def json(self):
+            return {"content": [{"type": "text", "text": "Rolled back at drop-in: error_rate hit 8% and the `p99"}],
+                    "stop_reason": "max_tokens", "usage": {"input_tokens": 900, "output_tokens": 2000}}
+
+    out = explain(EV, api_key="k", model="m", http_post=lambda *a, **k: CutOff(""))
+    assert out.used_fallback and out.model == "template"

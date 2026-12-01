@@ -110,7 +110,7 @@ def explain(ev: Evidence, api_key: str | None, model: str, persona: str = "profe
             headers={"x-api-key": api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
             json={
                 "model": model,
-                "max_tokens": 700,
+                "max_tokens": 2000,
                 "system": load_prompt(persona),
                 "messages": [{"role": "user", "content": facts_block(ev)}],
             },
@@ -118,6 +118,11 @@ def explain(ev: Evidence, api_key: str | None, model: str, persona: str = "profe
         )
         resp.raise_for_status()
         body = resp.json()
+        if body.get("stop_reason") == "max_tokens":
+            # Cut off mid-answer: a half-sentence on a PR is worse than the template
+            usage = body.get("usage", {})
+            log.warning("LLM explanation was cut off at max_tokens; using template")
+            return Explanation(fallback(ev), "template", persona, usage.get("input_tokens"), usage.get("output_tokens"), True)
         text = "".join(block.get("text", "") for block in body.get("content", []) if block.get("type") == "text").strip()
         usage = body.get("usage", {})
         if not validate(text, ev):
