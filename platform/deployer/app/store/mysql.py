@@ -75,7 +75,7 @@ class MySQLStore:
             checks = [
                 Check(c.id, c.metric_name, c.promql, c.comparator, float(c.threshold), bool(c.compare_to_baseline), c.failure_limit,
                       float(c.min_observed) if getattr(c, "min_observed", None) is not None else None)
-                for c in conn.execute(text("SELECT * FROM analysis_checks WHERE policy_id = :p ORDER BY id"), {"p": row["policy_id"]})
+                for c in conn.execute(text("SELECT * FROM analysis_checks WHERE policy_id = :p AND enabled ORDER BY id"), {"p": row["policy_id"]})
             ]
         return Deployment(
             id=row["id"], release_id=row["release_id"], service_id=row["service_id"], service_name=row["service_name"],
@@ -197,6 +197,14 @@ class MySQLStore:
                 text("UPDATE approvals SET decision = 'expired', decided_at = UTC_TIMESTAMP(3) WHERE id = :id AND decision = 'pending'"),
                 {"id": approval.id},
             )
+
+    def expire_open_approvals(self, dep: Deployment) -> int:
+        with self.engine.begin() as conn:
+            result = conn.execute(
+                text("UPDATE approvals SET decision = 'expired', decided_at = UTC_TIMESTAMP(3) WHERE deployment_id = :d AND decision = 'pending'"),
+                {"d": dep.id},
+            )
+            return result.rowcount
 
     def approved_rollback_request(self, dep: Deployment) -> Approval | None:
         with self.engine.connect() as conn:

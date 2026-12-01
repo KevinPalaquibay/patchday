@@ -13,7 +13,9 @@ def rules(sql):
 
 
 def test_existing_migrations_are_clean():
-    for path in (REPO / "db").rglob("V*.sql"):
+    files = [*REPO.glob("db/platform/migrations/V*.sql"), *REPO.glob("apps/*/db/migrations/V*.sql")]
+    assert files
+    for path in files:
         assert check_sql(path.read_text()) == [], path.name
 
 

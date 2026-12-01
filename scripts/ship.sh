@@ -19,14 +19,22 @@ if git rev-parse -q --verify "${MIGRATION_BASE:-HEAD~1}" >/dev/null 2>&1; then
   (cd platform/migration-checker && "../../$PY" -m checker --base "${MIGRATION_BASE:-HEAD~1}" --out "$REPORT") || CHECK_OK=0
 fi
 
+APP_DIR="$($PY tools/apps.py get "$SERVICE" app_dir)"
+APP_DB="$(basename "$APP_DIR" | tr '-' '_')"
 if [ "$CHECK_OK" = 1 ]; then
   # Expand-phase migrations go out BEFORE the code that needs them
-  MYSQL_HOST=127.0.0.1 MYSQL_PORT=30306 $PY tools/migrate.py --database "patchday_app_$ENV" --dir db/app/migrations
+  MYSQL_HOST=127.0.0.1 MYSQL_PORT=30306 $PY tools/migrate.py --database "${APP_DB}_${ENV}" --dir "$APP_DIR/db/migrations"
 else
   echo "⚠ migration-checker found unsafe migrations: NOT applying them. The deployer will block this release."
 fi
 
-export PATCHDAY_TOKEN="${PATCHDAY_CI_TOKEN:-$PATCHDAY_ADMIN_TOKEN}"
+# Who is deploying? In GitHub Actions use the CI token (audit log: github-actions);
+# on your laptop use your own admin token (audit log: kevin).
+if [ -n "${GITHUB_ACTIONS:-}" ] || [ -n "${CI:-}" ]; then
+  export PATCHDAY_TOKEN="${PATCHDAY_CI_TOKEN:?PATCHDAY_CI_TOKEN not set}"
+else
+  export PATCHDAY_TOKEN="${PATCHDAY_ADMIN_TOKEN:?run make env}"
+fi
 COMMIT="$(git rev-parse HEAD 2>/dev/null || echo 0000000)"
 bin/pdctl deploy "$SERVICE" "$ENV" --version "$VERSION" --image "patchday/$SERVICE:$VERSION" \
   --commit "${COMMIT:0:40}" --migration-report "$REPORT" --wait

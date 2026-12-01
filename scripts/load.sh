@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# load.sh <version> [service...] : copy images into the kind nodes (kind has no access to your local Docker images)
+# load.sh <version> [service...] : copy images into the kind nodes (kind can't see your local Docker images)
 set -euo pipefail
+cd "$(dirname "$0")/.."
+PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
 VERSION="${1:?version}"; shift
 SERVICES=("$@")
-[ ${#SERVICES[@]} -eq 0 ] && SERVICES=(profiles leaderboard matchmaking apex-ingest mock-apex-api deployer)
+if [ ${#SERVICES[@]} -eq 0 ]; then
+  SERVICES=($("$PY" tools/apps.py list | cut -f1) deployer)
+fi
 for svc in "${SERVICES[@]}"; do
   kind load docker-image "patchday/$svc:$VERSION" --name patchday >/dev/null
   echo "  loaded patchday/$svc:$VERSION"

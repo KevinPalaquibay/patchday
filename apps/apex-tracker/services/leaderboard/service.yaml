@@ -1,0 +1,5 @@
+name: leaderboard
+app: apex-tracker
+kind: web
+helm_values: apps/apex-tracker/helm/leaderboard.yaml
+node_port: 30082

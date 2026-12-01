@@ -8,7 +8,8 @@ helm upgrade --install kps prometheus-community/kube-prometheus-stack -n monitor
   --set grafana.adminPassword="${GRAFANA_ADMIN_PASSWORD:?run make env}" \
   --wait --timeout 10m
 
-for f in deploy/observability/grafana/dashboards/*.json; do
+# Platform dashboards + each app's own dashboards
+for f in deploy/observability/grafana/dashboards/*.json apps/*/dashboards/*.json; do
   name="patchday-dashboard-$(basename "$f" .json)"
   kubectl -n monitoring create configmap "$name" --from-file="$(basename "$f")=$f" --dry-run=client -o yaml \
     | kubectl label --local -f - grafana_dashboard=1 -o yaml | kubectl apply -f - >/dev/null

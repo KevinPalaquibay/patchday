@@ -1,29 +1,37 @@
 #!/usr/bin/env bash
-# First install (bootstrap) of each app service with Helm. After this, ship
-# changes THROUGH THE DEPLOYER (make deploy / GitHub Actions), not Helm.
+# First install (bootstrap) of every app service, read from apps/*/services/*/service.yaml.
+# After this, ship changes THROUGH THE DEPLOYER (make deploy / GitHub Actions), not Helm.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
 VERSION="${1:?version}"
-nodeport_for() { case "$1" in profiles) echo 30081;; leaderboard) echo 30082;; matchmaking) echo 30083;; *) echo "";; esac; }
 
+# App infrastructure (things that aren't rolled out with canaries)
+for manifest in apps/*/k8s/*.yaml; do
+  [ -f "$manifest" ] && kubectl apply -f "$manifest" >/dev/null && echo "  applied $manifest"
+done
 kubectl -n patchday-infra rollout status deploy/mock-apex-api --timeout=120s >/dev/null 2>&1 || true
 
-for env in staging prod; do
-  for svc in profiles leaderboard matchmaking apex-ingest; do
-    extra=()
-    np="$(nodeport_for "$svc")"
-    if [ "$env" = prod ] && [ -n "$np" ]; then extra+=(--set "nodePort=$np"); fi
-    if [ "$env" = prod ] && [ "$svc" = apex-ingest ] && [ -n "${APEX_API_KEY:-}" ]; then
-      extra+=(-f deploy/helm/values/apex-ingest-prod.yaml)
-      echo "  apex-ingest/prod will poll the REAL Apex API"
-    fi
+for svc in $("$PY" tools/apps.py list | awk -F'\t' '$4 == "yes" {print $1}'); do
+  app="$("$PY" tools/apps.py get "$svc" app)"
+  app_dir="$("$PY" tools/apps.py get "$svc" app_dir)"
+  values="$("$PY" tools/apps.py get "$svc" helm_values)"
+  node_port="$("$PY" tools/apps.py get "$svc" node_port)"
+  real_api="$("$PY" tools/apps.py get "$svc" helm_values_prod_real_api)"
+  for env in staging prod; do
     if helm -n "patchday-$env" status "$svc" >/dev/null 2>&1; then
       echo "  $svc/$env already installed (skipping; use the deployer to ship new versions)"
       continue
     fi
+    # Order matters: later files win. Environment defaults first, then the service's own
+    # values (so e.g. apex-ingest's replicas: 1 beats prod's replicas: 4).
+    args=(-f "$app_dir/helm/env-$env.yaml" -f "$values")
+    if [ "$env" = prod ] && [ -n "$node_port" ]; then args+=(--set "nodePort=$node_port"); fi
+    if [ "$env" = prod ] && [ -n "$real_api" ] && [ -n "${APEX_API_KEY:-}" ]; then
+      args+=(-f "$real_api"); echo "  $svc/prod will poll the REAL Apex API"
+    fi
     helm install "$svc" deploy/helm/charts/patchday-service -n "patchday-$env" \
-      -f "deploy/helm/values/$svc.yaml" -f "deploy/helm/values/env-$env.yaml" \
-      --set image.tag="$VERSION" --set version="$VERSION" ${extra[@]+"${extra[@]}"} --wait --timeout 4m >/dev/null
-    echo "  installed $svc/$env @ $VERSION"
+      "${args[@]}" --set image.tag="$VERSION" --set version="$VERSION" --wait --timeout 4m >/dev/null
+    echo "  installed $svc/$env @ $VERSION  (app: $app)"
   done
 done

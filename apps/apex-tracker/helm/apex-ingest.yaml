@@ -1,0 +1,12 @@
+name: apex-ingest
+kind: worker
+metricsPort: 9100
+replicas: 1                        # one poller per environment: the API budget is shared (5 req/s)
+strategy: Recreate                 # stop the old pod BEFORE starting the new one: never two writers at once
+image: {repository: patchday/apex-ingest}
+env:
+  MYSQL_HOST: mysql.patchday-infra.svc
+  MYSQL_USER: app
+  METRICS_PORT: "9100"
+  APEX_API_BASE_URL: http://mock-apex-api.patchday-infra.svc:8000
+secretEnv: [MYSQL_PASSWORD, APEX_API_KEY]

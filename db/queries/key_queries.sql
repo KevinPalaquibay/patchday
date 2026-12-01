@@ -1,7 +1,7 @@
 -- =====================================================================
 -- The queries that matter most. Each one maps to a use case / interview story.
 -- Parameters use :name style (SQLAlchemy text() bind params). Run against the
--- platform DB (patchday_platform) or an app DB (patchday_app_<env>) as noted.
+-- platform DB (patchday_platform) or the Apex Tracker app DB (apex_tracker_<env>) as noted.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -98,27 +98,7 @@ ORDER BY e.position
 LIMIT 50;
 
 -- ---------------------------------------------------------------------
--- 6. Matchmaking worker claims a batch of waiting tickets
---    SKIP LOCKED lets N worker pods pull from the same queue without
---    double-matching anyone. Run inside a transaction.
--- ---------------------------------------------------------------------
-SELECT id, player_id, rp_at_enqueue
-FROM queue_tickets
-WHERE status = 'waiting' AND handled_by_version = :my_version
-  AND region = :region AND game_mode = :mode
-ORDER BY enqueued_at
-LIMIT 60
-FOR UPDATE SKIP LOCKED;
--- ...group into lobbies of 60 by RP band, INSERT lobbies, then:
--- UPDATE queue_tickets SET status='matched', lobby_id=:lobby, resolved_at=NOW(3) WHERE id IN (...);
-
--- Time out stale tickets (BAD RELEASE "matchmaking-timeout" makes this spike)
-UPDATE queue_tickets
-SET status = 'timed_out', resolved_at = NOW(3)
-WHERE status = 'waiting' AND enqueued_at < NOW(3) - INTERVAL 120 SECOND;
-
--- ---------------------------------------------------------------------
--- 7. Which players are due for polling? (respects the 5 req/s API budget)
+-- 6. Which players are due for polling? (respects the 5 req/s API budget)
 -- ---------------------------------------------------------------------
 SELECT id, platform, uid
 FROM players
@@ -129,7 +109,7 @@ ORDER BY last_polled_at IS NOT NULL, last_polled_at   -- never-polled first
 LIMIT :batch_size;
 
 -- ---------------------------------------------------------------------
--- 8. Evidence for the AI explainer: everything about one failed rollout
+-- 7. Evidence for the AI explainer: everything about one failed rollout
 -- ---------------------------------------------------------------------
 SELECT s.step_name, s.target_weight, c.metric_name, c.comparator, c.threshold,
        r.observed_value, r.baseline_value, r.passed, r.evaluated_at

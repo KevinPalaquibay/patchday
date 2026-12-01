@@ -57,21 +57,21 @@ Notes:
 - **One key per person and project.** Don't create extra keys.
 - You must credit them, and the services already do: every response carries "Data provided by Apex Legends Status".
 
-## 3. Pick the players → `players.yaml`
+## 3. Pick the players → `apps/apex-tracker/players.yaml`
 
 ```bash
-cp players.example.yaml players.yaml
+cp apps/apex-tracker/players.example.yaml apps/apex-tracker/players.yaml
 ```
 Edit it: your EA name (PC), your PSN ID (`PS4`), or your Xbox gamertag (`X1`), plus friends and a few pros.
 
 Then save **real** API responses and test the parser against them:
 ```bash
-make fixtures   # saves real JSON into services/mock-apex-api/fixtures/
+make fixtures   # saves real JSON into apps/apex-tracker/services/mock-apex-api/fixtures/
 make test
 ```
 > ⚠️ **Send me one file if a test fails.** I wrote the parser from the API's documented shape but couldn't
 > see a live response. If `test_real_bridge_fixtures_parse` fails, paste me
-> `services/mock-apex-api/fixtures/bridge_<you>.json` and I'll fix the field names.
+> `apps/apex-tracker/services/mock-apex-api/fixtures/bridge_<you>.json` and I'll fix the field names.
 
 ## 4. GitHub → `GITHUB_REPO`, `GITHUB_TOKEN`
 
@@ -139,7 +139,7 @@ make verify-e2e     # ~25 min: full kind run. A good release must succeed and a 
 
 ```bash
 make doctor     # checks tools, Docker memory, .env and that your Apex key works
-make up         # ~10 minutes the first time: cluster, monitoring, images, DB, platform, apps, players
+make up         # ~10 minutes the first time: cluster, monitoring, images, DB, platform, register services, apps, players
 ```
 Then open:
 - Deployer API: http://localhost:30080/docs
@@ -159,7 +159,7 @@ make deploy SERVICE=leaderboard     # pauses at mid-game:
 bin/pdctl approvals
 bin/pdctl approve <id> -m "dashboards look healthy"
 ```
-All seven bad releases are in `chaos/bad-releases/`.
+All six bad releases are in `apps/apex-tracker/chaos/bad-releases/`.
 
 ## Stop / start
 

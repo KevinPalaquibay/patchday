@@ -9,13 +9,13 @@ name: deploy
 on:
   push:
     branches: [main]
-    paths: ["services/**", "libs/**", "db/app/**"]
+    paths: ["apps/**", "libs/**"]
   workflow_dispatch:
     inputs:
       service:
         description: Service to ship
         type: choice
-        options: [profiles, leaderboard, matchmaking, apex-ingest]
+        options: [profiles, leaderboard, apex-ingest]
       environment:
         description: Target
         type: choice
@@ -24,7 +24,7 @@ on:
       bad_release:
         description: "Optional: ship a staged bad release (demo)"
         type: choice
-        options: ["", 500-on-profile, memory-leak, slow-leaderboard, matchmaking-timeout, no-backoff, upstream-schema]
+        options: ["", 500-on-profile, memory-leak, slow-leaderboard, no-backoff, upstream-schema]
         default: ""
 
 concurrency:
@@ -57,11 +57,11 @@ jobs:
           fi
           changed=$(git diff --name-only HEAD~1 HEAD)
           services=""
-          for svc in profiles leaderboard matchmaking apex-ingest; do
-            if echo "$changed" | grep -qE "^(services/$svc/|libs/)"; then services="$services $svc"; fi
+          for svc in profiles leaderboard apex-ingest; do
+            if echo "$changed" | grep -qE "^(apps/apex-tracker/services/$svc/|libs/)"; then services="$services $svc"; fi
           done
           # A schema change ships with every service that reads the app DB
-          if echo "$changed" | grep -q "^db/app/"; then services="profiles leaderboard matchmaking apex-ingest"; fi
+          if echo "$changed" | grep -q "^apps/apex-tracker/db/"; then services="profiles leaderboard apex-ingest"; fi
           echo "services=$(echo $services | xargs -n1 | sort -u | xargs)" >> "$GITHUB_OUTPUT"
 
       - name: Ship to staging
@@ -71,7 +71,7 @@ jobs:
             scripts/ship.sh "$svc" staging "${{ inputs.bad_release }}"
           done
 
-      - name: Ship to prod (pauses at mid-game for your approval:  bin/pdctl approvals)
+      - name: "Ship to prod (pauses at mid-game for your approval: bin/pdctl approvals)"
         if: steps.plan.outputs.services != '' && (github.event_name == 'push' || inputs.environment == 'prod')
         run: |
           for svc in ${{ steps.plan.outputs.services }}; do

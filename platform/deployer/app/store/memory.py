@@ -123,6 +123,13 @@ class MemoryStore:
             if a.id == approval.id and a.decision == "pending":
                 a.decision = "expired"
 
+    def expire_open_approvals(self, dep: Deployment) -> int:
+        n = 0
+        for a in self.approvals:
+            if a.deployment_id == dep.id and a.decision == "pending":
+                a.decision, n = "expired", n + 1
+        return n
+
     def approved_rollback_request(self, dep: Deployment) -> Approval | None:
         for a in self.approvals:
             if a.deployment_id == dep.id and a.approval_type == "rollback" and a.decision == "approved":

@@ -72,3 +72,18 @@ def test_cut_off_response_falls_back():
 
     out = explain(EV, api_key="k", model="m", http_post=lambda *a, **k: CutOff(""))
     assert out.used_fallback and out.model == "template"
+
+
+def test_template_uses_real_share_pod_events_and_approvals():
+    from explainer.service import Evidence, fallback
+
+    ev = Evidence(
+        service="profiles", environment="prod", version="v2", baseline_version="v1",
+        reason="'mid-game' (50%): pod_restarts: 1.04 (limit lt 1)", step_name="mid-game", weight=50,
+        checks=[{"metric": "pod_restarts", "outcome": "fail", "observed": 1.04, "threshold": 1, "comparator": "lt"}],
+        traffic_share_percent=50.0,
+        pod_events=[{"name": "profiles-canary-x", "restarts": 1, "last_termination": {"reason": "OOMKilled", "exit_code": 137}}],
+        approvals=[{"type": "promotion", "requested_by": "deployer", "decision": "approved", "decided_by": "kevin", "comment": "looks fine"}],
+    )
+    text = fallback(ev)
+    assert "about **50%**" in text and "OOMKilled" in text and "looks fine" in text

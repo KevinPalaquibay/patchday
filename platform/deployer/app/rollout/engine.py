@@ -58,7 +58,9 @@ class EngineConfig:
     max_concurrent: int = 4
 
 
-FinishedHook = Callable[[Deployment, str, str | None], None]
+# on_finished(deployment, outcome, diagnostics): diagnostics are collected before the
+# canary is removed (pods, OOMKilled status, logs, real traffic share), or None on success.
+FinishedHook = Callable[[Deployment, str, dict | None], None]
 
 
 class RolloutEngine:
@@ -141,6 +143,7 @@ class RolloutEngine:
                 return
             if approval.decision != "approved":
                 self.store.transition(dep, Status.CANCELLED, finished_at=now, rollback_reason=f"freeze override {approval.decision}")
+                self.store.expire_open_approvals(dep)
                 self._audit("deployment.cancelled", dep, {"reason": "freeze override not approved"})
                 return
 
@@ -153,6 +156,7 @@ class RolloutEngine:
         except TrafficError as exc:
             self.store.transition(dep, Status.FAILED, finished_at=now, rollback_reason=f"could not inspect current state: {exc}")
             self.store.release_lock(dep)
+            self.store.expire_open_approvals(dep)
             self._audit("deployment.failed", dep, {"error": str(exc)})
             return
 
@@ -258,6 +262,7 @@ class RolloutEngine:
             return
         if self.store.transition(dep, Status.SUCCEEDED, finished_at=now, current_weight=100):
             self.store.release_lock(dep)
+            self.store.expire_open_approvals(dep)
             OUTCOMES.labels(dep.service_name, dep.environment_name, "succeeded").inc()
             WEIGHT.labels(dep.service_name, dep.environment_name).set(0)
             self._audit("deployment.succeeded", dep, {"version": dep.version})
@@ -273,11 +278,16 @@ class RolloutEngine:
 
     def _finish_rollback(self, dep: Deployment) -> None:
         now = self.clock()
-        logs = None
+        # Snapshot the evidence BEFORE removing the canary: afterwards its pods, their
+        # OOMKilled status and their logs are gone. current_weight is still the live weight here.
+        diagnostics: dict = {}
         try:
-            logs = self.traffic.recent_logs(dep)
-        except Exception:  # noqa: BLE001 - logs are nice-to-have
+            diagnostics = self.traffic.diagnostics(dep) or {}
+        except Exception:  # noqa: BLE001 - evidence is nice-to-have, rollback is not
             pass
+        diagnostics["weight_at_rollback"] = dep.current_weight
+        live = [i for i, s in enumerate(dep.steps[: dep.current_step + 1]) if s.weight == dep.current_weight]
+        diagnostics["step_at_rollback"] = dep.steps[live[-1]].name if live else dep.steps[dep.current_step].name
         try:
             self.traffic.rollback(dep, self._keepalive(dep))
         except TrafficError as exc:
@@ -286,16 +296,18 @@ class RolloutEngine:
             log.error("rollback attempt %d failed for %s: %s", attempts, dep.id, exc)
             if attempts >= self.cfg.max_rollback_attempts:
                 self.store.transition(dep, Status.FAILED, finished_at=now)
+                self.store.expire_open_approvals(dep)
                 self._audit("rollback.failed", dep, {"error": str(exc), "attempts": attempts})
                 OUTCOMES.labels(dep.service_name, dep.environment_name, "failed").inc()
             return  # retried next tick
         self.store.set_step(dep, dep.current_step, "failed", now)
         if self.store.transition(dep, Status.ROLLED_BACK, finished_at=now, current_weight=0):
             self.store.release_lock(dep)
+            expired = self.store.expire_open_approvals(dep)
             OUTCOMES.labels(dep.service_name, dep.environment_name, "rolled_back").inc()
             WEIGHT.labels(dep.service_name, dep.environment_name).set(0)
-            self._audit("rollback.completed", dep, {"reason": dep.rollback_reason})
-            self._notify(dep, "rolled_back", logs)
+            self._audit("rollback.completed", dep, {"reason": dep.rollback_reason, "approvals_expired": expired})
+            self._notify(dep, "rolled_back", diagnostics)
 
     # ------------------------------------------------------------------ helpers
     def _evaluate_if_due(self, dep: Deployment, index: int, now: datetime) -> bool:
@@ -344,11 +356,11 @@ class RolloutEngine:
     def _audit(self, action: str, dep: Deployment, payload: dict, actor: str | None = None) -> None:
         self.store.audit(actor or self.cfg.controller_id, "system" if actor in (None, "deployer") else "human", action, dep.id, payload)
 
-    def _notify(self, dep: Deployment, outcome: str, logs: str | None) -> None:
+    def _notify(self, dep: Deployment, outcome: str, diagnostics: dict | None) -> None:
         if self.on_finished is None:
             return
         try:
-            self.on_finished(dep, outcome, logs)
+            self.on_finished(dep, outcome, diagnostics)
         except Exception:  # noqa: BLE001 - notification must never break a rollout
             log.exception("on_finished hook failed")
 

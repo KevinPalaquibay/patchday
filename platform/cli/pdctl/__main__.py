@@ -9,6 +9,8 @@
     pdctl deploy profiles prod --version 3f9c2ab --image patchday/profiles:3f9c2ab --commit 3f9c2ab
     pdctl freeze add prod "Pro tournament weekend" --from 2027-01-29T00:00 --to 2027-02-01T00:00 -r "peak traffic"
     pdctl dora prod
+    pdctl service register apps/apex-tracker/services/profiles/service.yaml
+    pdctl service ls
 """
 
 from __future__ import annotations
@@ -108,6 +110,11 @@ def main(argv: list[str] | None = None) -> int:
 
     dora = sub.add_parser("dora"); dora.add_argument("environment", nargs="?", default="prod"); dora.add_argument("--days", type=int, default=30)
 
+    sv = sub.add_parser("service", help="register apps' services with the platform")
+    svsub = sv.add_subparsers(dest="scmd", required=True)
+    svr = svsub.add_parser("register"); svr.add_argument("files", nargs="+", type=Path)
+    svsub.add_parser("ls")
+
     args = p.parse_args(argv)
     api = DeployerClient(args.url, args.token)
 
@@ -174,6 +181,20 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     api.request("DELETE", f"/freezes/{args.id}")
                     print(f"freeze #{args.id} deleted")
+            case "service":
+                if args.scmd == "ls":
+                    emit(api.get("/services"), lambda d: table(d["policies"], ["app", "name", "environment", "strategy", "checks"]))
+                else:
+                    import yaml  # installed in .venv (requirements-dev.txt)
+
+                    for path in args.files:
+                        spec = yaml.safe_load(path.read_text(encoding="utf-8"))
+                        if not spec.get("rollout", True):
+                            print(f"skip       {spec.get('name')} (rollout: false)")
+                            continue
+                        res = api.post("/services", spec)
+                        prod = next((p for p in res["policies"] if p["environment"] == "prod"), res["policies"][0])
+                        print(f"registered {res['service']:<14} app={res['app']:<14} {prod['strategy']:<8} checks: {', '.join(prod['checks'])}")
             case "dora":
                 emit(api.get("/dora", environment=args.environment, days=args.days),
                      lambda d: f"{d['environment']} last {d['days']} days: {d['deploys_per_day']} deploys/day, "

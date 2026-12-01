@@ -12,10 +12,10 @@
 -- ---------------------------------------------------------------------
 CREATE TABLE services (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  name         VARCHAR(64)  NOT NULL,                -- 'profiles', 'leaderboard', 'matchmaking', 'apex-ingest'
+  name         VARCHAR(64)  NOT NULL,                -- registered from an app's service.yaml (pdctl service register)
   repo         VARCHAR(255) NOT NULL,
-  helm_chart   VARCHAR(255) NOT NULL,                -- path in deploy/helm/charts
-  owner_team   VARCHAR(64)  NOT NULL,
+  helm_chart   VARCHAR(255) NOT NULL,                -- chart used to install it
+  owner_team   VARCHAR(64)  NOT NULL,                -- the app it belongs to, e.g. 'apex-tracker'
   created_at   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   UNIQUE KEY uq_services_name (name)
 ) ENGINE=InnoDB;
@@ -56,8 +56,10 @@ CREATE TABLE analysis_checks (
   threshold       DECIMAL(18,6) NOT NULL,
   compare_to_baseline BOOLEAN  NOT NULL DEFAULT FALSE, -- true = threshold is a ratio vs stable version
   failure_limit   TINYINT UNSIGNED NOT NULL DEFAULT 1, -- consecutive failures before rollback
+  min_observed    DECIMAL(18,6) NULL,                -- ratio checks: values at or below this always pass (e.g. 0.1 s p99)
+  enabled         BOOLEAN NOT NULL DEFAULT TRUE,     -- re-registering a service without a check disables it (history keeps its FK)
   CONSTRAINT fk_check_policy FOREIGN KEY (policy_id) REFERENCES rollout_policies(id) ON DELETE CASCADE,
-  KEY ix_check_policy (policy_id)
+  UNIQUE KEY uq_check_metric (policy_id, metric_name)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

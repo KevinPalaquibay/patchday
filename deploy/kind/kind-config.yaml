@@ -10,7 +10,6 @@ nodes:
       - {containerPort: 30080, hostPort: 30080}   # deployer API
       - {containerPort: 30081, hostPort: 30081}   # profiles (prod)
       - {containerPort: 30082, hostPort: 30082}   # leaderboard (prod)
-      - {containerPort: 30083, hostPort: 30083}   # matchmaking (prod)
       - {containerPort: 30030, hostPort: 30030}   # Grafana
       - {containerPort: 30090, hostPort: 30090}   # Prometheus
       - {containerPort: 30306, hostPort: 30306}   # MySQL (local dev only! used by migrations)

@@ -34,6 +34,7 @@ PERMISSIONS: dict[str, set[Role]] = {
     "rollback.request": {Role.ADMIN, Role.APPROVER, Role.CI, Role.AGENT},
     "approve": {Role.ADMIN, Role.APPROVER},
     "freeze.manage": {Role.ADMIN},
+    "service.manage": {Role.ADMIN},
 }
 
 

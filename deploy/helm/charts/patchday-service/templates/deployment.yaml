@@ -14,8 +14,12 @@ spec:
   replicas: {{ .Values.replicas }}
   revisionHistoryLimit: 3
   strategy:
+    {{- if eq .Values.strategy "Recreate" }}
+    type: Recreate
+    {{- else }}
     type: RollingUpdate
     rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+    {{- end }}
   selector:
     matchLabels:
       app: {{ .Values.name }}
@@ -32,6 +36,11 @@ spec:
         - name: app
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: IfNotPresent
+          lifecycle:
+            # Graceful shutdown: keep serving for 5 s after Kubernetes starts removing the pod
+            # from the Service, so in-flight requests and keep-alive clients aren't cut off.
+            preStop:
+              exec: {command: ["sleep", "5"]}
           env:
             - {name: SERVICE_NAME, value: {{ .Values.name | quote }}}
             - {name: APP_VERSION, value: {{ .Values.version | quote }}}

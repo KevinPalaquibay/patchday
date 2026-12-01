@@ -29,10 +29,13 @@ class Evidence:
     version: str
     baseline_version: str | None
     reason: str
-    step_name: str
-    weight: int
-    checks: list[dict] = field(default_factory=list)   # [{metric, outcome, observed, baseline, threshold, comparator, at}]
+    step_name: str                                     # the step that was LIVE (not a step waiting for approval)
+    weight: int                                        # that step's target weight, e.g. 10
+    checks: list[dict] = field(default_factory=list)   # [{metric, outcome, observed, baseline, threshold, comparator, min_observed, at}]
     logs: str | None = None
+    traffic_share_percent: float | None = None         # ACTUAL share (canary pods / all pods), e.g. 25.0 when 1 of 4
+    pod_events: list[dict] = field(default_factory=list)   # pods that restarted / were killed, e.g. reason OOMKilled
+    approvals: list[dict] = field(default_factory=list)    # who asked for what, who decided, and their comments
     pr_number: int | None = None
     commit_sha: str | None = None
     triggered_by: str | None = None
@@ -63,8 +66,10 @@ def facts_block(ev: Evidence) -> str:
     facts = {
         "service": ev.service, "environment": ev.environment,
         "new_version": ev.version, "stable_version": ev.baseline_version,
-        "stopped_at_step": ev.step_name, "traffic_weight_percent": ev.weight,
+        "stopped_at_step": ev.step_name, "step_target_weight_percent": ev.weight,
+        "actual_traffic_share_percent": ev.traffic_share_percent,
         "rollback_reason": ev.reason, "check_results_oldest_first": ev.checks[-30:],
+        "pod_events": ev.pod_events, "approvals": ev.approvals,
     }
     logs = (ev.logs or "")[-6000:]
     return f"<facts>\n{json.dumps(facts, indent=2, default=str)}\n</facts>\n<canary_logs>\n{logs}\n</canary_logs>"
@@ -72,13 +77,21 @@ def facts_block(ev: Evidence) -> str:
 
 def fallback(ev: Evidence) -> str:
     metric = ev.failing_metric() or "a health check"
+    share = ev.traffic_share_percent if ev.traffic_share_percent is not None else ev.weight
     lines = [
         f"**PatchDay rolled back `{ev.service}` {ev.version} in {ev.environment}.**",
         "",
-        f"- Stopped at step **{ev.step_name}** with **{ev.weight}%** of traffic on the new version.",
+        f"- Stopped at step **{ev.step_name}** with about **{share:g}%** of traffic on the new version.",
         f"- Reason: {ev.reason}",
         f"- Failing check: `{metric}`. All traffic is back on {ev.baseline_version or 'the previous version'}.",
     ]
+    for pod in ev.pod_events[:3]:
+        term = pod.get("last_termination") or {}
+        if term.get("reason"):
+            lines.append(f"- Pod `{pod['name']}` was terminated: **{term['reason']}** (exit code {term.get('exit_code')}).")
+    for a in ev.approvals:
+        if a.get("comment"):
+            lines.append(f"- {a['type']} requested by {a['requested_by']}, {a['decision']} by {a.get('decided_by') or '-'}: \"{a['comment']}\"")
     failed = [c for c in ev.checks if c.get("outcome") == "fail"][-3:]
     if failed:
         lines += ["", "| check | observed | stable | limit |", "|---|---|---|---|"]

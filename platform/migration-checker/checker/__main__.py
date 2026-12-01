@@ -1,7 +1,7 @@
 """CLI used by CI.
 
     python -m checker --base origin/main --out migration-report.json
-    python -m checker --files db/app/migrations/V002__add_column.sql
+    python -m checker --files apps/apex-tracker/db/migrations/V002__add_column.sql
 
 Checks migration files ADDED in this change. Also fails if an existing
 migration file was EDITED (applied migrations are immutable; tools/migrate.py
@@ -19,7 +19,7 @@ from pathlib import Path
 
 from .rules import check_sql
 
-MIGRATION_DIRS = ("db/app/migrations", "db/platform/migrations")
+MIGRATION_DIRS = ("db/platform/migrations", "apps/*/db/migrations")
 
 
 def changed_files(base: str) -> tuple[list[str], list[str]]:

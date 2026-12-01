@@ -1,0 +1,6 @@
+# A stand-in for api.apexlegendsstatus.com used by staging, tests and load tests.
+# It's infrastructure for the app, not something we roll out with canaries.
+name: mock-apex-api
+app: apex-tracker
+kind: web
+rollout: false                 # built and loaded, then installed from apps/apex-tracker/k8s/

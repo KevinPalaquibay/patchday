@@ -59,13 +59,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [profiles, leaderboard, matchmaking, apex-ingest, mock-apex-api]
+        service: [profiles, leaderboard, apex-ingest, mock-apex-api]
     steps:
       - uses: actions/checkout@v4
       - name: Build ${{ matrix.service }}
         run: |
           docker build -f docker/Dockerfile.service \
-            --build-arg SERVICE_DIR=services/${{ matrix.service }} \
+            --build-arg SERVICE_DIR=apps/apex-tracker/services/${{ matrix.service }} \
             --build-arg APP_VERSION=${GITHUB_SHA::7} \
             -t patchday/${{ matrix.service }}:${GITHUB_SHA::7} .
 
@@ -83,10 +83,11 @@ jobs:
       - name: Lint and render every chart/values combination
         run: |
           helm lint deploy/helm/charts/deployer
+          V=apps/apex-tracker/helm
           for env in staging prod; do
-            for svc in profiles leaderboard matchmaking apex-ingest; do
-              helm lint deploy/helm/charts/patchday-service -f deploy/helm/values/$svc.yaml -f deploy/helm/values/env-$env.yaml
-              helm template $svc deploy/helm/charts/patchday-service -f deploy/helm/values/$svc.yaml -f deploy/helm/values/env-$env.yaml > /dev/null
+            for svc in profiles leaderboard apex-ingest; do
+              helm lint deploy/helm/charts/patchday-service -f $V/env-$env.yaml -f $V/$svc.yaml
+              helm template $svc deploy/helm/charts/patchday-service -f $V/env-$env.yaml -f $V/$svc.yaml > /dev/null
             done
           done
           helm template deployer deploy/helm/charts/deployer -n patchday-platform > /dev/null

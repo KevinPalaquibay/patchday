@@ -17,5 +17,5 @@ Option 3, behind a `TrafficManager` interface (`prepare / apply_weight / promote
 - 👍 Runs on any Kubernetes, including kind on a laptop. Every moving part is visible and testable.
 - 👍 Swapping in option 1 or 2 later means writing one new `TrafficManager`; the engine doesn't change.
 - 👎 Weights are approximate: with 4 replicas, 10% → 1 pod = 25%. Small percentages need more replicas.
-- 👎 Weights are per request, not sticky per user. A player can hit canary then stable.
-  Matchmaking avoids the worst case by pinning each ticket to the version that accepted it (`handled_by_version`).
+- 👎 Weights are per request, not sticky per user. A user can hit canary then stable. Anything that spans
+  several requests (a queue, a multi-step form) should pin work to the version that started it.

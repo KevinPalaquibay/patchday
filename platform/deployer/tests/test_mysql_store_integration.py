@@ -7,8 +7,11 @@ Requires: python tools/migrate.py all  (CI does this first)
 import json
 import os
 import uuid
+from pathlib import Path
 
 import pytest
+
+REPO = Path(__file__).resolve().parents[3]
 
 pytestmark = pytest.mark.skipif(not os.environ.get("PATCHDAY_IT_MYSQL"), reason="set PATCHDAY_IT_MYSQL=1 to run against MySQL")
 
@@ -21,7 +24,18 @@ def db():
         f"mysql+pymysql://root:{os.environ.get('MYSQL_ROOT_PASSWORD', 'devpass')}"
         f"@{os.environ.get('MYSQL_HOST', '127.0.0.1')}:{os.environ.get('MYSQL_PORT', '3306')}/patchday_platform"
     )
-    return create_engine(url, future=True)
+    engine = create_engine(url, future=True)
+    # The platform has no seeded services: register the example app's, like `make register` does.
+    import yaml
+
+    from app.registry_store import register_service
+
+    with engine.begin() as conn:
+        for path in sorted(REPO.glob("apps/*/services/*/service.yaml")):
+            spec = yaml.safe_load(path.read_text())
+            if spec.get("rollout", True):
+                register_service(conn, spec)
+    return engine
 
 
 def new_deployment(db, service="profiles", env="staging", plan=None):
@@ -95,8 +109,8 @@ def test_bad_metrics_roll_back_and_record_evidence(db):
 
 def test_lock_is_exclusive_until_expired(db):
     eng, store, _ = make_engine(db)
-    a = store.load(new_deployment(db, service="matchmaking"))
-    b = store.load(new_deployment(db, service="matchmaking"))
+    a = store.load(new_deployment(db, service="leaderboard"))
+    b = store.load(new_deployment(db, service="leaderboard"))
     assert store.acquire_lock(a, "ctl-1", 60)
     assert not store.acquire_lock(b, "ctl-2", 60), "must not steal a live lock"
     assert store.acquire_lock(a, "ctl-1", 60), "re-acquiring your own lock is fine"
@@ -113,6 +127,22 @@ def test_optimistic_locking(db):
     first, second = store.load(dep_id), store.load(dep_id)
     assert store.transition(first, Status.IN_PROGRESS, current_step=0)
     assert not store.transition(second, Status.CANCELLED)
+
+
+def test_reregistering_is_idempotent_and_disables_removed_checks(db):
+    from sqlalchemy import text
+
+    from app.registry_store import register_service
+
+    spec = {"name": "it-temp", "app": "it", "kind": "worker", "extra_checks": [
+        {"metric": "custom", "promql": 'x{version="{{version}}"}', "comparator": "lt", "threshold": 1}]}
+    with db.begin() as conn:
+        register_service(conn, spec)
+        register_service(conn, {**spec, "extra_checks": []})
+        enabled = conn.execute(text(
+            """SELECT c.metric_name FROM analysis_checks c JOIN rollout_policies p ON p.id = c.policy_id
+               JOIN services s ON s.id = p.service_id WHERE s.name = 'it-temp' AND c.enabled""")).scalars().all()
+    assert "custom" not in enabled and "pod_restarts" in enabled
 
 
 def test_dora_view_query_runs(db):

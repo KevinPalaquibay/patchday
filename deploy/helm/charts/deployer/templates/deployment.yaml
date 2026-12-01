@@ -19,6 +19,8 @@ spec:
         - name: deployer
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: IfNotPresent
+          lifecycle:
+            preStop: {exec: {command: ["sleep", "5"]}}
           env:
             - {name: APP_VERSION, value: {{ .Values.image.tag | quote }}}
             # controller_id = pod name, so the audit log shows which replica did what

@@ -7,11 +7,10 @@ case "$PY" in /*) ;; */*) PY="$ROOT/$PY" ;; esac
 [ -x "$PY" ] || PY=python3
 
 PACKAGES=(
-  services/mock-apex-api
-  services/apex-ingest
-  services/profiles
-  services/leaderboard
-  services/matchmaking
+  apps/apex-tracker/services/mock-apex-api
+  apps/apex-tracker/services/apex-ingest
+  apps/apex-tracker/services/profiles
+  apps/apex-tracker/services/leaderboard
   platform/deployer
   platform/explainer
   platform/migration-checker

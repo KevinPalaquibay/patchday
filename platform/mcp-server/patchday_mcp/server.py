@@ -26,6 +26,7 @@ server = MCPServer(
     name="patchday",
     instructions=(
         "Tools for the PatchDay progressive delivery platform (canary deployments with automatic rollback). "
+        "PatchDay deploys apps (e.g. apex-tracker) made of services; list_services shows what's registered. "
         "Use the read tools to answer questions about deployments, failing health checks, freezes and DORA metrics. "
         "request_rollback only creates a request; a human must approve it. Never claim a rollback happened "
         "until get_deployment shows status rolled_back."
@@ -42,9 +43,14 @@ def _call(fn, *args, **kwargs) -> str:
 
 
 @server.tool(annotations=READ)
+def list_services() -> str:
+    """Services registered with PatchDay, grouped by app, with their rollout strategy, steps and health checks per environment."""
+    return _call(api.get, "/services")
+
+
+@server.tool(annotations=READ)
 def list_deployments(service: str | None = None, environment: str | None = None, status: str | None = None, limit: int = 10) -> str:
-    """List recent deployments. Filter by service (profiles, leaderboard, matchmaking, apex-ingest),
-    environment (staging, prod) or status (queued, in_progress, awaiting_approval, succeeded, rolled_back, ...)."""
+    """List recent deployments. Filter by service name (see list_services), environment (staging, prod) or status (queued, in_progress, awaiting_approval, succeeded, rolled_back, ...)."""
     return _call(api.get, "/deployments", service=service, environment=environment, status=status, limit=limit)
 
 

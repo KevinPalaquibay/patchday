@@ -22,7 +22,7 @@ class CommonSettings(BaseSettings):
     mysql_port: int = 3306
     mysql_user: str = "root"
     mysql_password: str = "devpass"
-    mysql_database: str = "patchday_app_dev"
+    mysql_database: str = "app_dev"          # each app/service sets its own (e.g. apex_tracker_prod via Helm)
 
     redis_url: str = "redis://localhost:6379/0"
 

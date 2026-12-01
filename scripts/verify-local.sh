@@ -47,9 +47,10 @@ stage "4/5 helm lint + template"
 helm_ok=0
 helm lint deploy/helm/charts/deployer >/dev/null || helm_ok=1
 for env in staging prod; do
-  for svc in profiles leaderboard matchmaking apex-ingest; do
-    helm template "$svc" deploy/helm/charts/patchday-service -f "deploy/helm/values/$svc.yaml" -f "deploy/helm/values/env-$env.yaml" >/dev/null \
-      || { echo "  ✘ $svc/$env"; helm_ok=1; }
+  for svc in $("$PY" tools/apps.py list | awk -F'\t' '$4 == "yes" {print $1}'); do
+    app_dir="$("$PY" tools/apps.py get "$svc" app_dir)"
+    helm template "$svc" deploy/helm/charts/patchday-service -f "$app_dir/helm/env-$env.yaml" \
+      -f "$("$PY" tools/apps.py get "$svc" helm_values)" >/dev/null || { echo "  ✘ $svc/$env"; helm_ok=1; }
   done
 done
 helm template deployer deploy/helm/charts/deployer -n patchday-platform >/dev/null || helm_ok=1

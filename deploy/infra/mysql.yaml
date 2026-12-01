@@ -1,5 +1,6 @@
-# Single MySQL 8.4 for the local cluster (official image; no third-party charts).
-# Databases: patchday_platform, patchday_app_staging, patchday_app_prod (created by tools/migrate.py).
+# Single MySQL 8.4 for the local cluster (official image; no third-party charts). Shared infrastructure:
+# the platform's database (patchday_platform) and each app's databases (e.g. apex_tracker_prod)
+# live here, created by tools/migrate.py.
 # Password comes from Secret patchday-secrets (created by `make secrets` from your .env).
 apiVersion: apps/v1
 kind: StatefulSet

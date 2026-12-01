@@ -12,6 +12,8 @@ from sqlalchemy import Engine, text
 
 from ..domain import Freeze, parse_steps
 from ..policy.rules import Principal, can_decide_approval, freeze_decision, rollback_needs_approval
+from ..registry import SpecError
+from ..registry_store import register_service
 from .auth import TokenAuth, require
 
 ACTIVE = "('queued','in_progress','paused','awaiting_approval','rolling_back')"
@@ -213,7 +215,8 @@ def build_router(engine: Engine, auth: TokenAuth) -> APIRouter:
                 text("SELECT step_index, step_name, target_weight, hold_seconds, status, started_at, finished_at "
                      "FROM deployment_steps WHERE deployment_id = :id ORDER BY step_index"), {"id": dep_id})]
             results = [dict(x._mapping) for x in conn.execute(
-                text("""SELECT s.step_name, c.metric_name, r.outcome, r.observed_value, r.baseline_value, r.detail, r.evaluated_at
+                text("""SELECT s.step_name, c.metric_name, r.outcome, r.observed_value, r.baseline_value, c.comparator,
+                               c.threshold, c.min_observed, r.detail, r.evaluated_at
                         FROM analysis_results r JOIN deployment_steps s ON s.id = r.deployment_step_id
                         JOIN analysis_checks c ON c.id = r.check_id
                         WHERE s.deployment_id = :id ORDER BY r.evaluated_at DESC, r.id DESC LIMIT 60"""), {"id": dep_id})]
@@ -252,7 +255,13 @@ def build_router(engine: Engine, auth: TokenAuth) -> APIRouter:
 
     @r.post("/deployments/{dep_id}/cancel")
     def cancel(dep_id: int, who: Principal = Depends(require(auth, "deploy"))):
-        return _flip(dep_id, who, "queued", "cancelled", "deployment.cancelled")
+        result = _flip(dep_id, who, "queued", "cancelled", "deployment.cancelled")
+        with engine.begin() as conn:
+            conn.execute(
+                text("UPDATE approvals SET decision='expired', decided_at=UTC_TIMESTAMP(3) WHERE deployment_id=:d AND decision='pending'"),
+                {"d": dep_id},
+            )
+        return result
 
     @r.post("/deployments/{dep_id}/rollback", status_code=202)
     def rollback(dep_id: int, body: RollbackRequest, who: Principal = Depends(require(auth, "rollback.request"))):
@@ -383,14 +392,30 @@ def build_router(engine: Engine, auth: TokenAuth) -> APIRouter:
             "daily": daily,
         }
 
+    # ------------------------------------------------------------------ service registry
+    @r.post("/services", status_code=201)
+    def register(spec: dict, who: Principal = Depends(require(auth, "service.manage"))):
+        """Register (or update) a service from its service.yaml. Idempotent."""
+        try:
+            with engine.begin() as conn:
+                summary = register_service(conn, spec)
+                audit(conn, who, "service.registered", None, summary)
+        except SpecError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return summary
+
     @r.get("/services")
     def services(_: Principal = read):
         with engine.connect() as conn:
             rows = conn.execute(
                 text(
-                    """SELECT s.name, e.name AS environment, p.strategy, p.steps_json
+                    """SELECT s.name, s.owner_team AS app, e.name AS environment, p.strategy, p.steps_json,
+                              GROUP_CONCAT(c.metric_name ORDER BY c.id) AS checks
                        FROM rollout_policies p JOIN services s ON s.id = p.service_id
-                       JOIN environments e ON e.id = p.environment_id ORDER BY s.name, e.name"""
+                       JOIN environments e ON e.id = p.environment_id
+                       LEFT JOIN analysis_checks c ON c.policy_id = p.id AND c.enabled
+                       GROUP BY s.name, s.owner_team, e.name, p.strategy, p.steps_json
+                       ORDER BY s.owner_team, s.name, e.name"""
                 )
             )
             return {"policies": [dict(x._mapping) for x in rows]}

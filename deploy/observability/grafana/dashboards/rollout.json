@@ -241,44 +241,6 @@
    }
   },
   {
-   "id": 7,
-   "type": "timeseries",
-   "title": "Matchmaking outcomes",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 24,
-    "w": 12,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
-     },
-     "expr": "sum by (outcome, version) (rate(matchmaking_tickets_resolved_total{namespace=\"$namespace\"}[2m]))",
-     "legendFormat": "{{outcome}} ({{version}})"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "short"
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    }
-   }
-  },
-  {
    "id": 8,
    "type": "timeseries",
    "title": "Ingest parse errors",
@@ -287,7 +249,7 @@
     "uid": "prometheus"
    },
    "gridPos": {
-    "x": 12,
+    "x": 0,
     "y": 24,
     "w": 12,
     "h": 8

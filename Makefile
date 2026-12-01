@@ -5,8 +5,8 @@ PY      := .venv/bin/python
 # macOS's built-in python3 is 3.9; prefer Homebrew's 3.12 for the venv
 PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3)
 CLUSTER := patchday
-APP_SERVICES := profiles leaderboard matchmaking apex-ingest
-ENVS    := staging prod
+# the example app PatchDay deploys (no trailing comment: make would keep the spaces)
+APP     := apps/apex-tracker
 LOAD_ENV = set -a; [ -f .env ] && . ./.env; set +a
 
 .PHONY: help
@@ -37,7 +37,7 @@ lint:  ## ruff lint
 	$(PY) -m ruff check .
 
 check-migrations:  ## run the migration safety checker on every migration file
-	cd platform/migration-checker && ../../$(PY) -m checker --files $(addprefix ../../,$(wildcard db/*/migrations/*.sql))
+	cd platform/migration-checker && ../../$(PY) -m checker --files $(addprefix ../../,$(wildcard db/platform/migrations/*.sql apps/*/db/migrations/*.sql))
 
 # ---------------------------------------------------------------- verify locally before pushing
 .PHONY: verify-local verify-e2e
@@ -51,19 +51,19 @@ verify-e2e:  ## full end-to-end on kind: good release succeeds, bad release is r
 .PHONY: compose-up compose-down
 compose-up:  ## run the app + dry-run deployer with docker compose
 	docker compose up --build -d
-	@echo "profiles http://localhost:8001/docs · leaderboard :8002 · matchmaking :8003 · deployer :8080 (token: dev-admin-token)"
+	@echo "profiles http://localhost:8001/docs · leaderboard :8002 · deployer :8080 (token: dev-admin-token)"
 
 compose-down:  ## stop docker compose and delete its data
 	docker compose down -v
 
 # ---------------------------------------------------------------- real Apex data
 .PHONY: fixtures
-fixtures:  ## save REAL API responses for players.yaml into the mock's fixtures/
-	@$(LOAD_ENV); scripts/fixtures.sh
+fixtures:  ## save REAL Apex API responses for apps/apex-tracker/players.yaml into the mock's fixtures/
+	@$(LOAD_ENV); $(APP)/scripts/fixtures.sh
 
 # ---------------------------------------------------------------- kind cluster
-.PHONY: up cluster-up secrets monitoring build load migrate deploy-platform deploy-apps seed down
-up: cluster-up secrets monitoring build load migrate deploy-platform deploy-apps seed  ## EVERYTHING: cluster -> apps running
+.PHONY: up cluster-up secrets monitoring build load migrate deploy-platform register deploy-apps seed down
+up: cluster-up secrets monitoring build load migrate deploy-platform register deploy-apps seed  ## EVERYTHING: cluster -> apps running
 	@echo ""
 	@echo "🎮 PatchDay is up."
 	@echo "   deployer   http://localhost:30080/docs"
@@ -99,14 +99,17 @@ deploy-platform:  ## install/upgrade the deployer
 	helm upgrade --install deployer deploy/helm/charts/deployer -n patchday-platform \
 	  --set image.tag=$(VERSION) --wait --timeout 3m
 
+register:  ## register every app service (apps/*/services/*/service.yaml) with the platform
+	@$(LOAD_ENV); scripts/register.sh
+
 deploy-apps:  ## first install of every app service in staging + prod (later deploys go through the deployer!)
 	@$(LOAD_ENV); scripts/deploy-apps.sh $(VERSION)
 
-seed:  ## register the players from players.yaml (prod + staging)
-	@[ -f players.yaml ] || cp players.example.yaml players.yaml
-	$(PY) tools/seed_players.py --profiles-url http://localhost:30081 --file players.yaml
+seed:  ## Apex Tracker: start tracking the players in apps/apex-tracker/players.yaml (prod + staging)
+	@[ -f $(APP)/players.yaml ] || cp $(APP)/players.example.yaml $(APP)/players.yaml
+	$(PY) $(APP)/tools/seed_players.py --profiles-url http://localhost:30081 --file $(APP)/players.yaml
 	@kubectl -n patchday-staging port-forward svc/profiles 18001:80 >/dev/null 2>&1 & PF=$$!; sleep 3; \
-	  $(PY) tools/seed_players.py --profiles-url http://localhost:18001 --file players.yaml; kill $$PF
+	  $(PY) $(APP)/tools/seed_players.py --profiles-url http://localhost:18001 --file $(APP)/players.yaml; kill $$PF
 
 down:  ## delete the kind cluster (all data!)
 	kind delete cluster --name $(CLUSTER)
@@ -120,7 +123,7 @@ demo:  ## ship a staged bad release: make demo NAME=500-on-profile [ENV=prod]
 	@$(LOAD_ENV); scripts/demo-bad-release.sh $(NAME) $(ENV)
 
 loadgen:  ## generate traffic: make loadgen [SHAPE=steady|patch_day_spike|map_rotation_surge]  (Ctrl+C to stop)
-	LOAD_SHAPE=$(or $(SHAPE),steady) $(PY) -m locust -f loadgen/locustfile.py --headless --host http://localhost:30081
+	LOAD_SHAPE=$(or $(SHAPE),steady) $(PY) -m locust -f $(APP)/loadgen/locustfile.py --headless --host http://localhost:30081
 
 mcp-config:  ## print config to connect Claude Code / Claude Desktop to the MCP server
 	@$(LOAD_ENV); scripts/mcp-config.sh

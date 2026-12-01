@@ -32,7 +32,7 @@ if [ ! -f .env ]; then fail ".env missing: run make env"; else
   [ -n "${GITHUB_TOKEN:-}" ] && [ -n "${GITHUB_REPO:-}" ] && pass "GitHub PR comments configured" || warn "GITHUB_TOKEN/GITHUB_REPO empty: no PR comments (step 4)"
   [ -n "${ANTHROPIC_API_KEY:-}" ] && pass "ANTHROPIC_API_KEY set" || warn "ANTHROPIC_API_KEY empty: rollback explanations use a template (step 5)"
   [ -n "${DEPLOYER_API_TOKENS:-}" ] && pass "deployer tokens generated" || fail "tokens missing: run make env"
-  [ -f players.yaml ] && pass "players.yaml exists" || warn "players.yaml missing: cp players.example.yaml players.yaml and edit (step 3)"
+  [ -f apps/apex-tracker/players.yaml ] && pass "apps/apex-tracker/players.yaml exists" || warn "players.yaml missing: cp apps/apex-tracker/players.example.yaml apps/apex-tracker/players.yaml and edit it"
   if [ -n "${APEX_API_KEY:-}" ] && command -v curl >/dev/null; then
     code=$(curl -s -o /dev/null -w '%{http_code}' "https://api.apexlegendsstatus.com/predator?auth=${APEX_API_KEY}")
     [ "$code" = "200" ] && pass "Apex API key works" || warn "Apex API returned HTTP $code for your key"

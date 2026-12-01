@@ -30,8 +30,10 @@ class TrafficManager(Protocol):
     def rollback(self, dep: Deployment, keepalive: KeepAlive) -> None:
         """Send 100% of traffic back to the previous version. Idempotent."""
 
-    def recent_logs(self, dep: Deployment, lines: int = 80) -> str:
-        """Canary pod logs, for the AI explainer. Best effort."""
+    def diagnostics(self, dep: Deployment) -> dict:
+        """Facts for the AI explainer, collected BEFORE the canary is deleted. Best effort:
+        {"logs": str, "pods": [{name, track, version, ready, restarts, last_termination, waiting}],
+         "canary_pods": int, "stable_pods": int, "canary_share_percent": float}"""
 
 
 class DryRunTraffic:
@@ -57,5 +59,6 @@ class DryRunTraffic:
         self.calls.append(("rollback", dep.id))
         log.info("[dry-run] rollback %s %s", dep.service_name, dep.version)
 
-    def recent_logs(self, dep: Deployment, lines: int = 80) -> str:
-        return "(dry-run: no pod logs)"
+    def diagnostics(self, dep: Deployment) -> dict:
+        return {"logs": "(dry-run: no pod logs)", "pods": [], "canary_pods": None, "stable_pods": None,
+                "canary_share_percent": float(dep.current_weight)}

@@ -1,8 +1,8 @@
-# Fast dev loop WITHOUT Kubernetes: the app services against MySQL/Redis and the
-# mock Apex API, plus the deployer in dry-run mode (logs instead of acting).
+# Fast dev loop WITHOUT Kubernetes: the Apex Tracker app against MySQL/Redis and the
+# mock Apex API, plus the PatchDay deployer in dry-run mode (logs instead of acting).
 #
 #   make compose-up        # builds + starts everything, runs migrations
-#   open http://localhost:8001/docs   (profiles)   :8002 (leaderboard)   :8003 (matchmaking)   :8080 (deployer)
+#   open http://localhost:8001/docs   (profiles)   :8002 (leaderboard)   :8080 (deployer)
 #
 # The real thing (canaries, Prometheus, rollbacks) runs on kind: see SETUP.md.
 
@@ -10,7 +10,7 @@ x-app-env: &app-env
   MYSQL_HOST: mysql
   MYSQL_USER: root
   MYSQL_PASSWORD: devpass
-  MYSQL_DATABASE: patchday_app_dev
+  MYSQL_DATABASE: apex_tracker_dev
   REDIS_URL: redis://redis:6379/0
   ENVIRONMENT: dev
 
@@ -42,11 +42,11 @@ services:
       mysql: {condition: service_healthy}
 
   mock-apex-api:
-    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/mock-apex-api}}
+    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: apps/apex-tracker/services/mock-apex-api}}
     ports: ["8000:8000"]
 
   apex-ingest:
-    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/apex-ingest}}
+    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: apps/apex-tracker/services/apex-ingest}}
     environment:
       <<: *app-env
       # mock by default; real data:  APEX_API_BASE_URL=https://api.apexlegendsstatus.com docker compose up -d apex-ingest
@@ -60,21 +60,15 @@ services:
       mock-apex-api: {condition: service_started}
 
   profiles:
-    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/profiles}}
+    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: apps/apex-tracker/services/profiles}}
     environment: *app-env
     ports: ["8001:8000"]
     depends_on: {migrate: {condition: service_completed_successfully}}
 
   leaderboard:
-    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/leaderboard}}
+    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: apps/apex-tracker/services/leaderboard}}
     environment: *app-env
     ports: ["8002:8000"]
-    depends_on: {migrate: {condition: service_completed_successfully}}
-
-  matchmaking:
-    build: {context: ., dockerfile: docker/Dockerfile.service, args: {SERVICE_DIR: services/matchmaking}}
-    environment: *app-env
-    ports: ["8003:8000"]
     depends_on: {migrate: {condition: service_completed_successfully}}
 
   deployer:

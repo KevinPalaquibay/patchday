@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tiny, dependency-light migration runner (pymysql only).
 
-    python tools/migrate.py --database patchday_app_prod --dir db/app/migrations
-    python tools/migrate.py --database patchday_platform --dir db/platform/migrations
+    python tools/migrate.py all                      # platform + every app in apps/*/db/migrations, every env
+    python tools/migrate.py --database apex_tracker_prod --dir apps/apex-tracker/db/migrations
     python tools/migrate.py bootstrap-users          # least-privilege MySQL users
 
 Why not Flyway/Alembic? This is 120 lines you can explain line by line in an
@@ -24,6 +24,12 @@ from pathlib import Path
 
 VERSION_RE = re.compile(r"^V(\d+)__([\w-]+)\.sql$")
 APP_ENVS = ("dev", "staging", "prod")
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def app_migration_dirs() -> list[tuple[str, Path]]:
+    """Each app under apps/ owns a database per environment: apps/apex-tracker -> apex_tracker_<env>."""
+    return [(d.parent.parent.name.replace("-", "_"), d) for d in sorted(ROOT.glob("apps/*/db/migrations"))]
 
 
 def connect(database: str | None = None):
@@ -137,22 +143,25 @@ def bootstrap_users() -> None:
             cur.execute("CREATE USER IF NOT EXISTS %s@'%%' IDENTIFIED BY %s", (user, password))
             cur.execute("ALTER USER %s@'%%' IDENTIFIED BY %s", (user, password))
 
-        # Services: read/write their own environment's app DB only. No DDL.
-        for env in APP_ENVS:
-            cur.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON `patchday_app_{env}`.* TO 'app'@'%'")
+        # Apps: read/write their own databases only. No DDL.
+        for app_db, _ in app_migration_dirs():
+            for env in APP_ENVS:
+                cur.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON `{app_db}_{env}`.* TO 'app'@'%'")
 
         # Deployer: SELECT/INSERT everywhere, UPDATE only where state changes.
         # audit_events gets no UPDATE/DELETE -> append-only enforced by MySQL itself.
         cur.execute("GRANT SELECT, INSERT ON patchday_platform.* TO 'deployer'@'%'")
-        for table in ("deployments", "deployment_steps", "approvals", "ai_explanations", "releases"):
+        for table in ("deployments", "deployment_steps", "approvals", "ai_explanations", "releases",
+                      "services", "rollout_policies", "analysis_checks"):
             cur.execute(f"GRANT UPDATE ON patchday_platform.`{table}` TO 'deployer'@'%'")
         cur.execute("GRANT UPDATE, DELETE ON patchday_platform.deploy_locks TO 'deployer'@'%'")
         cur.execute("GRANT DELETE ON patchday_platform.freeze_windows TO 'deployer'@'%'")
 
         # Grafana: read-only dashboards
         cur.execute("GRANT SELECT ON patchday_platform.* TO 'grafana_ro'@'%'")
-        for env in APP_ENVS:
-            cur.execute(f"GRANT SELECT ON `patchday_app_{env}`.* TO 'grafana_ro'@'%'")
+        for app_db, _ in app_migration_dirs():
+            for env in APP_ENVS:
+                cur.execute(f"GRANT SELECT ON `{app_db}_{env}`.* TO 'grafana_ro'@'%'")
         cur.execute("FLUSH PRIVILEGES")
     conn.close()
     print("users ready: app, deployer, grafana_ro")
@@ -161,18 +170,18 @@ def bootstrap_users() -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", nargs="?", default="migrate", choices=["migrate", "all", "bootstrap-users"])
-    parser.add_argument("--database", help="target database, e.g. patchday_app_prod")
+    parser.add_argument("--database", help="target database, e.g. apex_tracker_prod")
     parser.add_argument("--dir", type=Path, help="migrations directory")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
-    root = Path(__file__).resolve().parent.parent
     if args.command == "bootstrap-users":
         bootstrap_users()
     elif args.command == "all":
-        migrate("patchday_platform", root / "db/platform/migrations", args.dry_run)
-        for env in APP_ENVS:
-            migrate(f"patchday_app_{env}", root / "db/app/migrations", args.dry_run)
+        migrate("patchday_platform", ROOT / "db/platform/migrations", args.dry_run)
+        for app_db, directory in app_migration_dirs():
+            for env in APP_ENVS:
+                migrate(f"{app_db}_{env}", directory, args.dry_run)
     else:
         if not args.database or not args.dir:
             parser.error("migrate needs --database and --dir (or use the 'all' command)")

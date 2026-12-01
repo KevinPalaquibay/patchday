@@ -1,0 +1,7 @@
+# What PatchDay needs to know about this service (the platform-app contract).
+# Register it with:  bin/pdctl service register apps/apex-tracker/services/profiles/service.yaml
+name: profiles
+app: apex-tracker
+kind: web                      # web = HTTP service -> canary rollout + error/latency/restart checks
+helm_values: apps/apex-tracker/helm/profiles.yaml
+node_port: 30081               # prod only: reachable at http://localhost:30081

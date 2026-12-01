@@ -37,6 +37,9 @@ def configure_logging(service: str, version: str, level: str = "INFO") -> None:
     root.setLevel(level)
     # uvicorn's access log duplicates our metrics middleware; keep it quiet
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+    # httpx logs every request URL at INFO. URLs can carry secrets, and we already
+    # record what matters (status, latency) as metrics.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def log_extra(**fields: object) -> dict:

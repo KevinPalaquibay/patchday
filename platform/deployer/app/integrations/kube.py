@@ -151,8 +151,10 @@ class KubeTraffic:
         stable = self._stable(dep)
         total = self._total(stable)
         if dep.strategy == "rolling" or weight >= 100:
-            # Rolling update / final step: the stable Deployment itself runs the new version
-            self._set_image(dep.service_name, dep.namespace, dep.image, dep.version, total)
+            # Rolling update / final step: the stable Deployment itself runs the new version.
+            # Workers keep their own replica count (apex-ingest must stay at exactly 1).
+            replicas = None if dep.strategy == "rolling" else total
+            self._set_image(dep.service_name, dep.namespace, dep.image, dep.version, replicas)
             self._wait_ready(dep.service_name, dep.namespace, keepalive)
             if dep.strategy != "rolling" and self._read(f"{dep.service_name}-canary", dep.namespace) is not None:
                 self._scale(f"{dep.service_name}-canary", dep.namespace, 0)
@@ -173,7 +175,8 @@ class KubeTraffic:
         current_image = stable.spec.template.spec.containers[0].image
         if dep.previous_image and current_image != dep.previous_image:
             # We had already moved stable to the new version (rolling, or failed at 100%)
-            self._set_image(dep.service_name, dep.namespace, dep.previous_image, dep.baseline_version or "previous", total)
+            replicas = None if dep.strategy == "rolling" else total
+            self._set_image(dep.service_name, dep.namespace, dep.previous_image, dep.baseline_version or "previous", replicas)
         else:
             self._scale(dep.service_name, dep.namespace, total)
         self._wait_ready(dep.service_name, dep.namespace, keepalive)
@@ -188,14 +191,44 @@ class KubeTraffic:
             if exc.status != 404:
                 raise TrafficError(f"delete canary: {exc.reason}") from exc
 
-    def recent_logs(self, dep: Deployment, lines: int = 80) -> str:
-        track = "stable" if dep.strategy == "rolling" else "canary"
-        pods = self.core.list_namespaced_pod(dep.namespace, label_selector=f"app={dep.service_name},track={track},version={dep.version}")
-        chunks = []
-        for pod in pods.items[:2]:
-            try:
-                text = self.core.read_namespaced_pod_log(pod.metadata.name, dep.namespace, tail_lines=lines)
-                chunks.append(f"--- {pod.metadata.name} ---\n{text}")
-            except Exception as exc:  # noqa: BLE001
-                chunks.append(f"--- {pod.metadata.name}: could not read logs ({exc}) ---")
-        return "\n".join(chunks)[-12000:]
+    def diagnostics(self, dep: Deployment) -> dict:
+        """Pod status + logs for the explainer. The ACTUAL traffic share is the pod ratio,
+        which can differ from the step's target (1 of 4 pods = 25%, not 10%)."""
+        pods = self.core.list_namespaced_pod(dep.namespace, label_selector=f"app={dep.service_name}")
+        info, canary, stable, logs = [], 0, 0, []
+        for pod in pods.items:
+            labels = pod.metadata.labels or {}
+            statuses = pod.status.container_statuses or []
+            cs = statuses[0] if statuses else None
+            last = cs.last_state.terminated if cs and cs.last_state and cs.last_state.terminated else None
+            waiting = cs.state.waiting.reason if cs and cs.state and cs.state.waiting else None
+            ready = bool(cs and cs.ready)
+            is_new = labels.get("version") == dep.version
+            entry = {
+                "name": pod.metadata.name, "track": labels.get("track"), "version": labels.get("version"),
+                "ready": ready, "restarts": cs.restart_count if cs else 0, "waiting": waiting,
+                # e.g. {"reason": "OOMKilled", "exit_code": 137}: the app can't log its own OOM kill
+                "last_termination": {"reason": last.reason, "exit_code": last.exit_code} if last else None,
+            }
+            info.append(entry)
+            if pod.status.phase == "Running":
+                if labels.get("track") == "canary":
+                    canary += 1
+                else:
+                    stable += 1
+            if is_new and len(logs) < 2:
+                try:
+                    text = self.core.read_namespaced_pod_log(pod.metadata.name, dep.namespace, tail_lines=60)
+                    logs.append(f"--- {pod.metadata.name} ---\n{text}")
+                    if entry["restarts"]:
+                        prev = self.core.read_namespaced_pod_log(pod.metadata.name, dep.namespace, tail_lines=30, previous=True)
+                        logs.append(f"--- {pod.metadata.name} (before its last restart) ---\n{prev}")
+                except Exception as exc:  # noqa: BLE001
+                    logs.append(f"--- {pod.metadata.name}: could not read logs ({exc}) ---")
+        total = canary + stable
+        if dep.strategy == "rolling":
+            share = 100.0 if any(p["version"] == dep.version for p in info) else 0.0
+        else:
+            share = round(100 * canary / total, 1) if total else float(dep.current_weight)
+        return {"logs": "\n".join(logs)[-12000:], "pods": info, "canary_pods": canary, "stable_pods": stable,
+                "canary_share_percent": share}

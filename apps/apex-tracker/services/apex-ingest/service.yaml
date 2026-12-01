@@ -1,0 +1,18 @@
+name: apex-ingest
+app: apex-tracker
+kind: worker                   # worker = background job -> rolling update + restart check
+helm_values: apps/apex-tracker/helm/apex-ingest.yaml
+helm_values_prod_real_api: apps/apex-tracker/helm/apex-ingest-prod.yaml   # added in prod when APEX_API_KEY is set
+
+# App-specific health checks, on top of the platform's standard ones.
+extra_checks:
+  - metric: outbound_429_rate          # share of Apex API calls that were rate-limited
+    promql: '(sum(rate(apex_api_responses_total{namespace="{{namespace}}",status="429",version="{{version}}"}[5m])) or vector(0)) / sum(rate(apex_api_responses_total{namespace="{{namespace}}",version="{{version}}"}[5m]))'
+    comparator: lt
+    threshold: 0.02
+    failure_limit: 1
+  - metric: parse_errors               # API payloads the new version couldn't parse
+    promql: '(sum(increase(apex_ingest_parse_errors_total{namespace="{{namespace}}",version="{{version}}"}[5m])) or vector(0))'
+    comparator: lt
+    threshold: 1
+    failure_limit: 1

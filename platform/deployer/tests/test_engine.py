@@ -162,3 +162,22 @@ def test_resumes_when_step_passed_but_advance_was_lost(engine, store, clock):
     store.steps[(1, 0)].status = "passed"     # simulate: set_step succeeded, transition didn't
     dep = run(engine, store, clock)
     assert dep.status == Status.SUCCEEDED
+
+
+def test_rollback_expires_pending_approvals_and_reports_live_weight(store, traffic, metrics, clock):
+    from app.rollout.engine import EngineConfig, RolloutEngine
+
+    seen = []
+    eng = RolloutEngine(store, traffic, metrics, EngineConfig(controller_id="ctl-a"), clock=clock,
+                        on_finished=lambda d, outcome, diag: seen.append((outcome, diag)))
+    store.add(make_deployment(requires_approval=True))
+    run(eng, store, clock, until=lambda d: d.status == Status.AWAITING_APPROVAL)   # canary at 10%, waiting before mid-game
+    req = store.create_approval(store.load(1), "rollback", None, "mcp:claude")
+    store.decide(req.id, "approved", by="kevin")
+    dep = run(eng, store, clock)
+    assert dep.status == Status.ROLLED_BACK
+    promotion = next(a for a in store.approvals if a.approval_type == "promotion")
+    assert promotion.decision == "expired", "a finished deployment must not leave approvals pending"
+    outcome, diag = seen[-1]
+    assert outcome == "rolled_back"
+    assert diag["weight_at_rollback"] == 10 and diag["step_at_rollback"] == "drop-in"   # not mid-game/50%
