@@ -3,6 +3,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="${PY:-$ROOT/.venv/bin/python}"
+case "$PY" in /*) ;; */*) PY="$ROOT/$PY" ;; esac
 [ -x "$PY" ] || PY=python3
 
 PACKAGES=(

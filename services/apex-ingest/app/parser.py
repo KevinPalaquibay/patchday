@@ -189,5 +189,8 @@ def parse_servers(payload: Any) -> list[ServerRow]:
             status = str(info["Status"]).upper()
             if status not in ("UP", "SLOW", "DOWN"):
                 status = "UNKNOWN"
-            rows.append(ServerRow(service[:64], region[:32], status, _int(info.get("ResponseTime"))))
+            ms = _int(info.get("ResponseTime"))
+            if ms is not None and ms < 0:
+                ms = None  # the real API uses negative values for "no response"
+            rows.append(ServerRow(service[:64], region[:32], status, ms))
     return rows
