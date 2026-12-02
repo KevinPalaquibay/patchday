@@ -144,3 +144,4 @@ def stop_tracking(player_id: int):
     with engine.begin() as conn:
         conn.execute(text("UPDATE players SET is_active = FALSE WHERE id = :id"), {"id": player_id})
     cache.delete(f"profile:{settings.app_version}:{player_id}")
+# demo: PR comment test
