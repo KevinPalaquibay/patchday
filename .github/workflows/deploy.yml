@@ -44,8 +44,16 @@ jobs:
         with: {fetch-depth: 2}
 
       - name: Python deps
+        # macOS's built-in python3 is 3.9 (too old); use Homebrew's 3.12 like `make setup` does.
+        # Rebuild the venv if a previous run left one made with the wrong Python.
         run: |
-          [ -x .venv/bin/python ] || python3 -m venv .venv
+          PYTHON="$(command -v python3.12 || command -v python3)"
+          if ! .venv/bin/python -c 'import sys; assert sys.version_info >= (3, 12)' 2>/dev/null; then
+            rm -rf .venv
+            "$PYTHON" -c 'import sys; assert sys.version_info >= (3, 12), "runner needs Python 3.12+: brew install python@3.12"'
+            "$PYTHON" -m venv .venv
+          fi
+          .venv/bin/python -m pip install -q --upgrade pip
           .venv/bin/python -m pip install -q -r requirements-dev.txt
 
       - name: Which services changed?
