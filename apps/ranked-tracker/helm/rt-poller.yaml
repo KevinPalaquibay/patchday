@@ -1,0 +1,16 @@
+name: rt-poller
+kind: worker
+metricsPort: 9100
+replicas: 1                        # the single writer: never more than one
+strategy: Recreate                 # stop the old pod BEFORE starting the new one
+image: {repository: patchday/rt-poller}
+env:
+  RT_ROLE: poller
+  PORT: "9100"                     # workers serve /metrics on 9100 (the chart's metrics port)
+  APEX_API_BASE_URL: http://mock-apex-api.patchday-infra.svc:8000
+  APEX_REQUESTS_PER_SECOND: "0.5"
+# RT_PLAYERS comes from the Secret so gamer tags never land in this repo.
+secretEnv: [POSTGRES_PASSWORD, APEX_API_KEY, ANTHROPIC_API_KEY, RT_CHAT_PROVIDER, DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, RT_PLAYERS]
+resources:
+  requests: {cpu: 250m, memory: 384Mi}
+  limits: {memory: 640Mi}

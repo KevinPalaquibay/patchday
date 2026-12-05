@@ -19,7 +19,12 @@ EOF
   fi
 }
 
-for key in MYSQL_ROOT_PASSWORD MYSQL_APP_PASSWORD MYSQL_DEPLOYER_PASSWORD MYSQL_GRAFANA_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+# Keys added after your .env was created get an empty line first, so they can be filled below.
+for key in POSTGRES_PASSWORD; do
+  grep -qE "^${key}=" .env || echo "${key}=" >> .env
+done
+
+for key in POSTGRES_PASSWORD MYSQL_ROOT_PASSWORD MYSQL_APP_PASSWORD MYSQL_DEPLOYER_PASSWORD MYSQL_GRAFANA_PASSWORD GRAFANA_ADMIN_PASSWORD; do
   set_if_empty "$key" "$(rand)"
 done
 

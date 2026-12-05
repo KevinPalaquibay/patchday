@@ -22,8 +22,11 @@ fi
 APP_DIR="$($PY tools/apps.py get "$SERVICE" app_dir)"
 APP_DB="$(basename "$APP_DIR" | tr '-' '_')"
 if [ "$CHECK_OK" = 1 ]; then
-  # Expand-phase migrations go out BEFORE the code that needs them
-  MYSQL_HOST=127.0.0.1 MYSQL_PORT=30306 $PY tools/migrate.py --database "${APP_DB}_${ENV}" --dir "$APP_DIR/db/migrations"
+  # Expand-phase migrations go out BEFORE the code that needs them.
+  # Apps without db/migrations manage their own schema (e.g. Flyway on startup) and skip this.
+  if [ -d "$APP_DIR/db/migrations" ]; then
+    MYSQL_HOST=127.0.0.1 MYSQL_PORT=30306 $PY tools/migrate.py --database "${APP_DB}_${ENV}" --dir "$APP_DIR/db/migrations"
+  fi
 else
   echo "⚠ migration-checker found unsafe migrations: NOT applying them. The deployer will block this release."
 fi

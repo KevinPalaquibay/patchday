@@ -1,0 +1,20 @@
+# Ranked-Tracker's single writer: polls the Apex API, detects sessions and games, writes
+# commentary. One replica, Recreate strategy: two pollers would double the API spend.
+name: rt-poller
+app: ranked-tracker
+kind: worker                   # rolling update + pod_restarts, plus the checks below
+build: external
+helm_values: apps/ranked-tracker/helm/rt-poller.yaml
+helm_values_prod_real_api: apps/ranked-tracker/helm/rt-poller-prod.yaml   # added in prod when APEX_API_KEY is set
+
+extra_checks:
+  - metric: outbound_429_rate          # share of Apex API calls that were rate-limited
+    promql: '(sum(rate(apex_api_responses_total{namespace="{{namespace}}",service="rt-poller",status="429",version="{{version}}"}[5m])) or vector(0)) / sum(rate(apex_api_responses_total{namespace="{{namespace}}",service="rt-poller",version="{{version}}"}[5m]))'
+    comparator: lt
+    threshold: 0.02
+    failure_limit: 1
+  - metric: parse_errors               # API payloads the new version couldn't parse
+    promql: '(sum(increase(apex_parse_errors_total{namespace="{{namespace}}",service="rt-poller",version="{{version}}"}[5m])) or vector(0))'
+    comparator: lt
+    threshold: 1
+    failure_limit: 1

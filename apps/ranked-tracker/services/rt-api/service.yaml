@@ -1,0 +1,9 @@
+# Ranked-Tracker's read side: REST API, live page (SSE), squad MCP server. Stateless, so it
+# canaries like any web service. Source: github.com/KevinPalaquibay/ranked-tracker (Java).
+# Register with:  bin/pdctl service register apps/ranked-tracker/services/rt-api/service.yaml
+name: rt-api
+app: ranked-tracker
+kind: web                      # canary rollout + error_rate, p99_latency_ratio, pod_restarts
+build: external                # image built in the app's repo: make image (there), then deploy by tag
+helm_values: apps/ranked-tracker/helm/rt-api.yaml
+# No node_port: kind's host ports are all taken. Reach it with kubectl port-forward (see patchday/README.md).

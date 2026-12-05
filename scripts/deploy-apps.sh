@@ -11,6 +11,7 @@ for manifest in apps/*/k8s/*.yaml; do
   [ -f "$manifest" ] && kubectl apply -f "$manifest" >/dev/null && echo "  applied $manifest"
 done
 kubectl -n patchday-infra rollout status deploy/mock-apex-api --timeout=120s >/dev/null 2>&1 || true
+kubectl -n patchday-infra rollout status statefulset/postgres --timeout=180s >/dev/null 2>&1 || true
 
 for svc in $("$PY" tools/apps.py list | awk -F'\t' '$4 == "yes" {print $1}'); do
   app="$("$PY" tools/apps.py get "$svc" app)"
@@ -18,6 +19,14 @@ for svc in $("$PY" tools/apps.py list | awk -F'\t' '$4 == "yes" {print $1}'); do
   values="$("$PY" tools/apps.py get "$svc" helm_values)"
   node_port="$("$PY" tools/apps.py get "$svc" node_port)"
   real_api="$("$PY" tools/apps.py get "$svc" helm_values_prod_real_api)"
+  svc_version="$VERSION"
+  if [ "$("$PY" tools/apps.py get "$svc" build)" = "external" ]; then
+    if [ -z "${EXTERNAL_VERSION:-}" ]; then
+      echo "  skipping $svc (external image: rerun with EXTERNAL_VERSION=<its image tag>)"
+      continue
+    fi
+    svc_version="$EXTERNAL_VERSION"
+  fi
   for env in staging prod; do
     if helm -n "patchday-$env" status "$svc" >/dev/null 2>&1; then
       echo "  $svc/$env already installed (skipping; use the deployer to ship new versions)"
@@ -31,7 +40,7 @@ for svc in $("$PY" tools/apps.py list | awk -F'\t' '$4 == "yes" {print $1}'); do
       args+=(-f "$real_api"); echo "  $svc/prod will poll the REAL Apex API"
     fi
     helm install "$svc" deploy/helm/charts/patchday-service -n "patchday-$env" \
-      "${args[@]}" --set image.tag="$VERSION" --set version="$VERSION" --wait --timeout 4m >/dev/null
-    echo "  installed $svc/$env @ $VERSION  (app: $app)"
+      "${args[@]}" --set image.tag="$svc_version" --set version="$svc_version" --wait --timeout 4m >/dev/null
+    echo "  installed $svc/$env @ $svc_version  (app: $app)"
   done
 done
