@@ -1,0 +1,3 @@
+# Only prod polls the REAL Apex Legends Status API (staging uses the mock).
+env:
+  APEX_API_BASE_URL: https://api.apexlegendsstatus.com

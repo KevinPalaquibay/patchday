@@ -11,10 +11,17 @@ apply_secret() {  # namespace name key=value...
   echo "  secret $ns/$name"
 }
 
-apply_secret patchday-infra patchday-secrets "MYSQL_ROOT_PASSWORD=$MYSQL_ROOT_PASSWORD"
+apply_secret patchday-infra patchday-secrets "MYSQL_ROOT_PASSWORD=$MYSQL_ROOT_PASSWORD" \
+  "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}"
 
+# App secrets. Values that aren't set stay empty; apps treat empty as "feature off".
+# RT_PLAYERS lives here (not in Helm values) so gamer tags never land in this public repo.
 for ns in patchday-staging patchday-prod; do
-  apply_secret "$ns" patchday-secrets "MYSQL_PASSWORD=$MYSQL_APP_PASSWORD" "APEX_API_KEY=${APEX_API_KEY:-dev-key}"
+  apply_secret "$ns" patchday-secrets "MYSQL_PASSWORD=$MYSQL_APP_PASSWORD" "APEX_API_KEY=${APEX_API_KEY:-dev-key}" \
+    "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}" \
+    "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}" "RT_CHAT_PROVIDER=${RT_CHAT_PROVIDER:-none}" \
+    "DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN:-}" "DISCORD_CHANNEL_ID=${DISCORD_CHANNEL_ID:-}" \
+    "RT_PLAYERS=${RT_PLAYERS:-StabbedZombie:PS4}"
 done
 
 apply_secret patchday-platform patchday-secrets \

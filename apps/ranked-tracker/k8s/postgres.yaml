@@ -1,0 +1,55 @@
+# Postgres 17 for Ranked-Tracker (official image). App infrastructure: applied by
+# `make deploy-apps`, not rolled out with canaries. One database per environment.
+# Password: Secret patchday-secrets / POSTGRES_PASSWORD (created by `make secrets` from .env).
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: postgres-init, namespace: patchday-infra}
+data:
+  01-databases.sql: |
+    CREATE DATABASE ranked_tracker_staging OWNER rt;
+    CREATE DATABASE ranked_tracker_prod OWNER rt;
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: postgres, namespace: patchday-infra}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - {name: POSTGRES_USER, value: rt}
+            - {name: POSTGRES_DB, value: rt}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: patchday-secrets, key: POSTGRES_PASSWORD}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports: [{containerPort: 5432, name: postgres}]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "rt", "-d", "rt"]}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+      volumes:
+        - name: init
+          configMap: {name: postgres-init}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: {requests: {storage: 2Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, namespace: patchday-infra}
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432, targetPort: 5432}]

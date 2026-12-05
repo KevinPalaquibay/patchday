@@ -1,0 +1,9 @@
+name: rt-api
+kind: web
+image: {repository: patchday/rt-api}
+env:
+  RT_ROLE: api
+secretEnv: [POSTGRES_PASSWORD]
+resources:
+  requests: {cpu: 250m, memory: 384Mi}   # the JVM needs more than the Python services
+  limits: {memory: 640Mi}

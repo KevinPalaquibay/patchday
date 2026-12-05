@@ -1,0 +1,5 @@
+environment: prod
+replicas: 4                        # 4 pods: drop-in (10%) -> 1 canary pod (~25%), mid-game (50%) -> 2 pods
+env:
+  DATABASE_URL: jdbc:postgresql://postgres.patchday-infra.svc:5432/ranked_tracker_prod
+  POSTGRES_USER: rt

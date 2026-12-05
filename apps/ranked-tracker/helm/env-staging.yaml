@@ -1,0 +1,5 @@
+environment: staging
+replicas: 2
+env:
+  DATABASE_URL: jdbc:postgresql://postgres.patchday-infra.svc:5432/ranked_tracker_staging
+  POSTGRES_USER: rt
